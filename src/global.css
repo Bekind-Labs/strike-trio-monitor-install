@@ -1,0 +1,20 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  line-height: var(--line-height);
+}
+
+/* No tap highlight on any device (#200039659): Chrome on Android drew a blue rectangle over a tapped card, square on
+   its rounded corners. A press shows on the card or pill itself (MonitorScreen.css); keyboard focus keeps its ring. */
+html {
+  -webkit-tap-highlight-color: transparent;
+}

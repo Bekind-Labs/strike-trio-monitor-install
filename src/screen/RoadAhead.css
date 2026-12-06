@@ -1,0 +1,136 @@
+/* The road ahead, when nothing waits on the shown Dev (#200039695, canvas board FlipCalmRoad): two labels, the seven
+   steps one row each, and what comes to me next at the foot. Left-aligned, unlike every other bottom-half content. */
+.road {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-m);
+  width: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: var(--space-xs) var(--space-xs) 0;
+  text-align: left;
+}
+
+.road-head {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.road-head .actions-empty-who,
+.road-nothing,
+.road-step-tag {
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  line-height: var(--line-height);
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-text-tertiary);
+}
+
+/* When the half is short the list gives way, not the line under it (preview feedback): rows shrink to their minimum,
+   then the list clips its own last rows. */
+.road-steps {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each step takes its Dev's colour, as the card does. */
+.road-dev-1 {
+  --card-color: var(--color-dev-1);
+}
+
+.road-dev-2 {
+  --card-color: var(--color-dev-2);
+}
+
+/* A Dev the source gave no colour: its card is Cloud 700, too dark for words on the ground — the step it is on is light. */
+.road-idle {
+  --card-color: var(--color-text);
+}
+
+.road-step {
+  display: flex;
+  flex: 0 1 var(--road-row-height);
+  align-items: center;
+  gap: var(--space-m);
+  min-height: var(--road-row-min);
+}
+
+.road-step-dot {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--mark-size);
+  height: var(--mark-size);
+  border-radius: var(--radius-pill);
+}
+
+.road-step-name {
+  flex: 1;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+}
+
+.road-step-tag {
+  color: var(--color-text);
+}
+
+/* Done: quiet. Its dot is the stage bar's empty step — the Dev's colour drained toward the ground. */
+.road-step-done .road-step-dot {
+  background: color-mix(in srgb, var(--card-color) var(--step-empty-mix), var(--color-bg));
+}
+
+.road-step-done .road-step-name {
+  color: var(--color-text-secondary);
+}
+
+/* Now: the Dev's colour, the name as large as a title, "Now" beside it. */
+.road-step-now .road-step-dot {
+  background: var(--card-color);
+}
+
+.road-step-now .road-step-name {
+  color: var(--card-color);
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-heavy);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height);
+}
+
+.road-step-now .road-step-tag {
+  color: var(--card-color);
+}
+
+/* To come: outlined. A step where I act is light, the others quiet. */
+.road-step-ahead .road-step-dot {
+  border: var(--border-width-outline) solid var(--color-outline);
+}
+
+.road-step-ahead .road-step-name {
+  color: var(--color-text-tertiary);
+}
+
+.road-step-ahead:has(.road-step-you) .road-step-name {
+  color: var(--color-text);
+}
+
+.road-next {
+  flex: none;
+  margin: auto 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+}

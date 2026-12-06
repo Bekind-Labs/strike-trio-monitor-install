@@ -1,0 +1,8 @@
+/* The panel's typeface (#200039621): Manrope, bundled with the app (SIL Open Font License, from Fontsource) —
+   never loaded from the network, since the runner serves the panel over the USB cable with no internet.
+   One import per weight in use: 400 body, 500, 700 (--font-weight-strong), 800 (--font-weight-heavy).
+   fonts.build.test.ts fails if a --font-weight-* token asks for a weight not bundled here. */
+@import "@fontsource/manrope/400.css";
+@import "@fontsource/manrope/500.css";
+@import "@fontsource/manrope/700.css";
+@import "@fontsource/manrope/800.css";

@@ -1,0 +1,74 @@
+.await-accept {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-s) var(--space-m);
+  margin: 0;
+  text-align: center;
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+}
+
+/* In the main place, a tapped Dev's line sits in the middle of its card, in the card's own text colour. */
+.accept-panel {
+  align-items: center;
+  justify-content: center;
+}
+
+/* Accept or reject? (#200039728, FlipChoose): read from the left like the other action cards; the two pills the same
+   size side by side — REJECT the outline, ACCEPT filled Cloud 800 — and the hint under them in the middle. */
+.accept-panel.accept-choose {
+  align-items: stretch;
+  text-align: left;
+}
+
+.accept-choose-buttons {
+  grid-template-columns: 1fr 1fr;
+  margin-top: var(--space-xs);
+}
+
+.accept-choose .choose-reject {
+  border: var(--border-width-outline) solid currentColor;
+  background: none;
+  color: inherit;
+}
+
+/* Nothing can reject it (no Mac Reject): dashed and faded, as every pill that cannot be pressed. */
+.accept-choose .choose-reject:disabled {
+  border-style: dashed;
+  opacity: var(--opacity-off);
+}
+
+.accept-choose .choose-accept {
+  border: var(--border-width-outline) solid var(--color-surface);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.accept-choose-hint {
+  text-align: center;
+}
+
+.accept-panel .await-accept {
+  color: inherit;
+}
+
+.await-accept-text {
+  overflow-wrap: anywhere;
+}
+
+.await-accept-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-l);
+  border: var(--border-width-outline) solid currentColor;
+  border-radius: var(--radius-pill);
+  color: inherit;
+  font-weight: var(--font-weight-strong);
+  text-decoration: none;
+  white-space: nowrap;
+}

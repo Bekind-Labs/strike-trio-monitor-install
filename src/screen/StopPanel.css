@@ -1,0 +1,210 @@
+/* A stop is the stopped card (#200039543): plain Cloud 800, no border, as the canvas draws it (FlipStop · FlipAsk,
+   #200039696 preview feedback) — the stopped Dev's card above keeps its Peach 700 border. Peach 700 is never a
+   button. Two classes, so it wins over the Dev's colour, which stays only for its "Allow once" pill and the pick. */
+.actions-card.actions-card-stopped {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+/* Who and what, said once (#200039696): MON · LUMI · PERMISSION · BASH, a style-guide label in Cloud 400 — the
+   stopped Dev's card with its Peach 700 border already says it needs me. */
+.stop-label {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+}
+
+/* A Dev's question, the card's title (#200039696): 20 / 800. */
+.stop-title {
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-heavy);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height);
+  overflow-wrap: anywhere;
+}
+
+.stop-why {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+  overflow-wrap: anywhere;
+}
+
+/* What a permission prompt asks to do (#200039298): the command or path exactly as the Dev's terminal shows
+   it — its own spacing and line breaks kept, long words wrapped, left-aligned so a long command reads. Plain mono
+   on the card, no inset box (#200039696). Only this scrolls (it sits in .actions-scroll). */
+.stop-request {
+  display: block;
+  font-family: var(--font-family-code);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+/* What a Dev said when it stopped with a message (#200039689): its own line breaks, in reading text, not code. */
+.stop-message {
+  margin: 0;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.stop-more {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+}
+
+/* Where to ask for advice on the stop (#200039299): under it, outside the part that scrolls. */
+.stop-hint {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+}
+
+/* The PM session's next action under a Dev's message (#200039730), in the hint's place: the stop card is its card. */
+.next-action-in-stop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+
+/* The PM session's advice on a permission prompt (#200039300), right above Deny and Allow once, and the reason for its
+   pick under a question's options — quiet, in Cloud 400 (#200039696). */
+.stop-advice {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+  overflow-wrap: anywhere;
+}
+
+.stop-answer-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-m);
+}
+
+/* "Allow once" is always the filled pill, in the stopped Dev's colour; the PM's advice is told only by its line. */
+.stop-answer-allow {
+  border: 0;
+  background: var(--card-color);
+  color: var(--color-bg);
+}
+
+/* A gray Dev's Cloud 700 pill keeps light text. */
+.actions-card-idle .stop-answer-allow {
+  color: var(--color-text);
+}
+
+.stop-answer-deny {
+  border: var(--border-width-outline) solid currentColor;
+  background: none;
+  color: inherit;
+}
+
+.stop-answer:disabled {
+  color: var(--color-text-secondary);
+}
+
+.stop-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  margin: var(--space-m) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* An option of a Dev's question: a row of the list, or a button when the phone can answer it (#200039396) — a Cloud 600
+   outline with a card's corners, --button-height at least (#200039543) — a full pill would cut a long description.
+   A 20 / 800 label over a one-line description (#200039696); a long label wraps. */
+.stop-option {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-xs);
+  width: 100%;
+  box-sizing: border-box;
+  min-height: var(--button-height);
+  padding: var(--space-m) var(--space-l);
+  border: var(--border-width-outline) solid var(--color-outline);
+  border-radius: var(--radius-card);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* The PM session's pick (#200039696): filled with the stopped Dev's colour, dark text — its own edge in that colour,
+   so it stays the same size as the outlined ones. Two classes, so it wins over the outline. */
+.stop-option.stop-option-picked {
+  border-color: var(--card-color);
+  background: var(--card-color);
+  color: var(--color-bg);
+}
+
+/* A gray Dev's Cloud 700 pick keeps light text. */
+.actions-card-idle .stop-option.stop-option-picked {
+  color: var(--color-text);
+}
+
+/* The label, and the PM'S PICK chip at its right. */
+.stop-option-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.stop-option-label {
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-heavy);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height);
+}
+
+/* PM'S PICK: a style-guide chip, Cloud 100 on Cloud 900 — on the Dev's colour, as the canvas draws it. */
+.stop-option-pick {
+  flex: none;
+  padding: var(--space-xs) var(--space-s);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  line-height: var(--line-height);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* One line under the label; the outlined ones in Cloud 400, the pick's in its own dark text. */
+.stop-option-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+
+.stop-option:not(.stop-option-picked) .stop-option-description {
+  color: var(--color-text-secondary);
+}
+
+.stop-option:disabled {
+  color: var(--color-text-secondary);
+}

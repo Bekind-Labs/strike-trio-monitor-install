@@ -1,0 +1,14 @@
+/* A decline's review, read in full before it is submitted (#200039292): the confirmation shrinks to fit, and
+   only the body scrolls (it is an .actions-scroll) — its own line breaks kept, long words wrapped. */
+.confirm-decline {
+  min-height: 0;
+}
+
+.review-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+}

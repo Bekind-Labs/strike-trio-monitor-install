@@ -1,0 +1,140 @@
+/* The only place for raw colors and sizes (coding-standards "Design tokens and verify guards").
+   src/design/tokens.test.ts checks contrast here and fails any other stylesheet with raw values —
+   including the pages the runner renders itself, which inline this file.
+   The canvas's Tokens board is the sheet these follow (#200039694, https://claude.ai/artifact/WhroT47J4ThotyuXq9QohE):
+   one name per value, in its groups — colour, type, weight, space, radius, size, line and motion. */
+:root {
+  color-scheme: dark;
+
+  /* Colour — the Bekind Labs palette, Sorbet + Cloud (#200039541, https://mitte-apps-style.netlify.app/). tokens.test.ts
+     fails any colour outside it. Dark for an all-day desk panel: the ground is Cloud 900, and Cloud 900 is also every
+     word on a Dev's colour. */
+  --color-bg: #131e28; /* Cloud 900 */
+  --color-surface: #29323a; /* Cloud 800: cards, keys, bars */
+  /* Cloud 700: an idle card, lines, an unlit dot, and the words where a Dev's colour has drained (#200039655) — quiet
+     on purpose, so the eye stays on the draining colour. */
+  --color-quiet: #344859;
+  --color-text: #f9faff; /* Cloud 100; also white on Peach 700 (3.39:1, a named exception in tokens.test.ts) */
+  --color-text-secondary: #bdc1cd; /* Cloud 400 */
+  /* The quietest text, on the ground only: the status line. */
+  --color-text-tertiary: #9296a1; /* Cloud 500 */
+  /* Cloud 600: the outline of a step still to come on the road ahead (#200039695). */
+  --color-outline: #5e6e7d;
+  /* "Needs you", and only that (#200039541): a stopped Dev's ring and chip, its product's dot, a PM session not
+     listening, the "Not connected to Mac" title. Peach 500, the brand accent, is not used for it. */
+  --color-alert: #ff3d26; /* Peach 700 */
+  /* The Sorbet 500s and Peach 500 by name. A card never takes one directly: it takes its slot below. Mint is also the
+     R1's ACCEPT word, whatever the project's theme (#200039762). */
+  --color-ocean: #10a9ff;
+  --color-lemon: #ffe588;
+  --color-mint: #22f5cb;
+  --color-peach-500: #ff8577;
+  /* A working Dev's card is filled with its own colour (#200039541) and everything on it is Cloud 900. Each project
+     has a theme of two colours, one per Dev slot in the order of its Devs (#200039762): Sorbet, the default, is Ocean
+     and Lemon; [data-theme="mint"] below, set on that project's part of the screen, fills them with Mint and Peach 500. */
+  --color-dev-1: var(--color-ocean);
+  --color-dev-2: var(--color-lemon);
+  /* The Rabbit R1's ground is pure black, to merge with its bezel (#200039622) — black is not a palette colour (a named
+     exception in tokens.test.ts); the phone keeps Cloud 900. */
+  --color-r1-ground: #000000;
+  /* Laid over the R1's whole screen when it has lost the Mac (#200039285): the tiles stay faintly visible underneath,
+     so it is clear they are the stale ones. Cloud 900, translucent. */
+  --color-overlay: rgba(19, 30, 40, 0.92);
+  /* The stage bar on a working Dev's card (#200039542), from official colours only: a reached step is Cloud 900, one
+     not reached yet is Cloud 900 at 20% over the card colour — this share is the card's. */
+  --step-empty-mix: 80%;
+  /* On the phone a lost Mac dims everything under the header line (#200039573). */
+  --opacity-off: 0.35;
+
+  /* Type size · Flip — read at a side glance on a Galaxy Z Flip5 folded at 90°. */
+  --font-size-label: 0.75rem; /* every small caps label (the style guide's, #200039541), pills included */
+  --font-size-body: 0.9375rem; /* story, notes */
+  --font-size-title: 1.25rem; /* action question, empty state, slim row name */
+  --font-size-product: 1.375rem; /* the product's name in the header */
+  --font-size-name: 1.5rem; /* a Dev's name, on the big card too */
+  --font-size-notice: 2rem; /* "Not connected to Mac" */
+  --font-size-word: 3.75rem; /* ACCEPT? MERGE? ACCEPTED MERGED */
+  --font-size-timer: 5.5rem; /* the time waited on the big card (#200039682) */
+
+  /* Type size · R1 (#200039622). */
+  --r1-size-label: 1rem; /* every caps label: the STOPPED chip, PM NOT LISTENING, timers */
+  --r1-size-text: 1.0625rem; /* story, notes, the stop command */
+  --r1-size-title: 1.25rem; /* product, a Dev's name on a small tile */
+  --r1-size-word: 4rem; /* ACCEPT? MERGE? ACCEPTED MERGED */
+  --r1-size-big: 6.5rem; /* the big number */
+
+  /* Weight · tracking · leading. One typeface on every device (#200039621): Manrope, bundled in fonts.css. */
+  --font-family: "Manrope", system-ui, sans-serif;
+  /* A command or file a stopped Dev wants to run or change (#200039298): read exactly, character by character. */
+  --font-family-code: ui-monospace, "SF Mono", Menlo, "Roboto Mono", monospace;
+  --font-weight-body: 500; /* story, notes */
+  --font-weight-strong: 700; /* labels, names */
+  /* Heavy is Manrope ExtraBold, its heaviest weight (#200039621). */
+  --font-weight-heavy: 800;
+  --letter-spacing-label: 0.12em; /* every caps label and pill */
+  /* Names, the product, titles. Big words (ACCEPT? MERGED) keep normal tracking; only numbers tighten further. */
+  --letter-spacing-tight: -0.03em;
+  --letter-spacing-display: -0.05em; /* big numbers only */
+  --line-height-display: 0.95; /* big numbers and words */
+  --line-height: 1.25; /* labels, names, single lines */
+  --line-height-body: 1.35; /* story, notes */
+
+  /* Space: 4 · 8 · 12 · 16 · 32, plus the R1's own gap — its thick black bezel is the margin, parts sit 6 apart. */
+  --space-xs: 0.25rem;
+  --space-s: 0.5rem;
+  --space-m: 0.75rem;
+  --space-l: 1rem;
+  --space-xl: 2rem;
+  --r1-gap: 0.375rem;
+
+  /* Radius: two — 16 for every card, tile, bar and Mac key on the Flip and the R1, round for every pill, chip and dot. */
+  --radius-card: 1rem;
+  --radius-pill: 999px;
+
+  /* Size. */
+  /* A page dot on the Flip and a Dev's dot on the R1; a stopped page dot is --mark-size, 1.5 times larger (#200039449). */
+  --dot-size: 0.5rem;
+  /* A stopped page dot, a Dev's colour dot on an R1 tile, small marks. */
+  --mark-size: 0.75rem;
+  /* The Mac in the header, and the Mac keys' logos (24, preview feedback on 452f821). */
+  --icon-size: 1.5rem;
+  /* A line in the bottom half naming another product's wait (#200039570): tappable, so at least 44px high. */
+  --touch-target: 2.75rem;
+  /* Pills and Mac keys (#200039659). */
+  --button-height: 3rem;
+  /* A slim row (#200039682). */
+  --row-height: 3.5rem;
+  /* The hold button on the Flip and the R1's strip and bars (#200039622, #200039655). */
+  --bar-height: 4rem;
+  /* BACK beside the hold button on the Flip (#200039728, FlipRejectReady): 120 wide. */
+  --back-width: 7.5rem;
+  /* A step on the road ahead (#200039695, preview feedback): 28 high, down to 24 when the bottom half is short. */
+  --road-row-height: 1.75rem;
+  --road-row-min: 1.5rem;
+  /* The stage bar (#200039542): seven segments, 6px high, --space-xs apart. */
+  --step-height: 0.375rem;
+  --r1-deny-width: 7.5rem;
+  /* The Mac setup page (runner/setup-page.ts) — read at arm's length, not at a side glance. */
+  --page-width: 42rem;
+  /* The small progress mark beside a plain "Running on the Mac…" line (#200039685): a ring the size of its text. */
+  --progress-mark-size: 1em;
+  --progress-mark-width: 0.125em;
+
+  /* Line · motion. */
+  --border-width: 1px;
+  /* An outlined pill's edge, and a PM session not listening's ring round its page dot, with no gap. */
+  --border-width-outline: 0.09375rem;
+  /* A stop's Peach 700 border, inside its card — the stopped card in the bottom half, a stopped Dev's card in the top
+     half and its R1 tile — so no list keeps room for it. Also the keyboard focus ring. */
+  --border-width-alert: 0.1875rem;
+  /* A pressed card or pill sinks a little, quickly (#200039659) — in place of the browser's tap highlight. */
+  --press-scale: 0.97;
+  --motion-press: 120ms;
+}
+
+/* The Mint theme (#200039762): set on a project's part of the screen, never on the root — two projects on one screen
+   each carry their own. Peach 700 ("needs you") and the R1's Mint ACCEPT word do not follow the theme. */
+[data-theme="mint"] {
+  --color-dev-1: var(--color-mint);
+  --color-dev-2: var(--color-peach-500);
+}

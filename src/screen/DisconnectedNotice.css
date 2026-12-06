@@ -1,0 +1,72 @@
+.disconnected {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-s);
+  padding: var(--space-xl);
+  background: var(--color-overlay);
+  text-align: center;
+}
+
+.disconnected p {
+  margin: 0;
+}
+
+.disconnected-title {
+  color: var(--color-alert);
+  font-size: var(--font-size-notice);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-tight);
+}
+
+.disconnected-since {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+}
+
+.disconnected-stale {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+}
+
+/* On the Flip (#200039697, FlipNotConnected): in the bottom half, in place of the action, read from the left and
+   centred in the height above the Mac keys. The title is heavy there, 32 / 800. */
+.disconnected-flip {
+  position: static;
+  flex: 1 1 auto;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 0 var(--space-l);
+  background: none;
+  text-align: left;
+}
+
+.disconnected-flip .disconnected-title {
+  font-weight: var(--font-weight-heavy);
+  line-height: var(--line-height);
+}
+
+/* On the R1 (#200039698, R1NotConnected): the veil over the whole screen, read from the left, centred in the height.
+   The title is heavy, 32 / 800; the lines under it 17 / 500. */
+.disconnected-r1 {
+  align-items: flex-start;
+  padding: 0 var(--space-l);
+  text-align: left;
+}
+
+.disconnected-r1 .disconnected-title {
+  font-weight: var(--font-weight-heavy);
+  line-height: var(--line-height);
+}
+
+.disconnected-r1 .disconnected-body {
+  font-size: var(--r1-size-text);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+}

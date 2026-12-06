@@ -1,0 +1,36 @@
+/* The Mac as an icon (#200039573): a quiet laptop on the ground; lost, the laptop crossed out in Peach 700 with
+   how long beside it. Centred on the product's name, not on its baseline. */
+.mac-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-left: auto;
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+}
+
+.mac-icon {
+  display: block;
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.mac-lost {
+  color: var(--color-alert);
+}
+
+.mac-lost-time {
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height);
+}
+
+/* The panel on a different version than the runner (#200039661): one Peach glyph in the lost time's place. */
+.mac-differs {
+  color: var(--color-alert);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-heavy);
+  line-height: var(--line-height);
+}

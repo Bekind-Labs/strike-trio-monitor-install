@@ -1,0 +1,670 @@
+/* The Rabbit R1's own layout (#200039622), from the design's "Rabbit R1 · LineageOS 404×539" row: edge to edge on
+   black, one header line, one big tile, the other Devs as small tiles, one bar. Pinned to the viewport so nothing
+   scrolls the page. */
+.r1 {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--r1-gap);
+  padding: 0;
+  overflow: hidden;
+  background: var(--color-r1-ground);
+  color: var(--color-text);
+}
+
+.r1 p {
+  margin: 0;
+}
+
+/* One line: product and Mac status on the left, one dot per Dev on the right. */
+.r1-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-s) var(--space-l) 0;
+}
+
+.r1-header-left {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-m);
+  min-width: 0;
+}
+
+.r1-product {
+  font-size: var(--r1-size-title);
+  font-weight: var(--font-weight-heavy);
+  letter-spacing: var(--letter-spacing-tight);
+}
+
+.r1-mac {
+  font-size: var(--r1-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+}
+
+.r1-mac-not-paired {
+  color: var(--color-alert);
+}
+
+/* The Flip's laptop (MacStatus, #200039671) sits right after the product's name here, not pushed to the far end. */
+.r1-header .mac-status {
+  margin-left: 0;
+  align-self: center;
+}
+
+.r1-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--r1-gap);
+}
+
+.r1-dot {
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: var(--radius-pill);
+  background: var(--color-quiet);
+}
+
+.r1-dot-current {
+  background: var(--color-text);
+}
+
+/* After the current dot, so a shown stopped Dev's dot is Peach too. */
+.r1-dot.r1-dot-stopped {
+  background: var(--color-alert);
+}
+
+/* The Dev shown: the room left over, filled with its colour. */
+.r1-tile {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 0;
+  padding: var(--space-l) var(--space-l);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.r1-tile-dev-1 {
+  background: var(--color-dev-1);
+  --card-color: var(--color-dev-1);
+  color: var(--color-bg);
+}
+
+.r1-tile-dev-2 {
+  background: var(--color-dev-2);
+  --card-color: var(--color-dev-2);
+  color: var(--color-bg);
+}
+
+.r1-tile-idle {
+  background: var(--color-quiet);
+  --card-color: var(--color-quiet);
+  color: var(--color-text);
+}
+
+.r1-tile .track-step-filled {
+  background: var(--color-bg);
+}
+
+.r1-tile-idle .track-step-filled {
+  background: var(--color-text);
+}
+
+.r1-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+
+.r1-label {
+  font-size: var(--r1-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.r1-big-number {
+  font-size: var(--r1-size-big);
+  font-weight: var(--font-weight-heavy);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--letter-spacing-display);
+  line-height: var(--line-height-display);
+}
+
+.r1-story {
+  font-size: var(--r1-size-text);
+  line-height: var(--line-height);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.r1-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  font-size: var(--r1-size-title);
+  font-weight: var(--font-weight-heavy);
+  letter-spacing: var(--letter-spacing-tight);
+  min-width: 0;
+}
+
+.r1-colour-dot {
+  flex: none;
+  width: var(--mark-size);
+  height: var(--mark-size);
+  border-radius: var(--radius-pill);
+  background: var(--color-quiet);
+}
+
+.r1-colour-dot-dev-1 {
+  background: var(--color-dev-1);
+}
+
+.r1-colour-dot-dev-2 {
+  background: var(--color-dev-2);
+}
+
+/* A stopped Dev: Cloud 800 with a Peach 700 ring, its time in Peach 700, a white-on-Peach chip (as on the phone). */
+.r1-tile-stopped {
+  background: var(--color-surface);
+  border: var(--border-width-alert) solid var(--color-alert);
+  color: var(--color-text);
+}
+
+.r1-tile-stopped .r1-big-number {
+  color: var(--color-alert);
+}
+
+/* A start that never began (#200039673): the big tile's label as a Peach 700 chip, so it reads on any Dev's colour. */
+.r1-label-alert {
+  padding: 0 var(--space-m);
+  border-radius: var(--radius-pill);
+  background: var(--color-alert);
+  color: var(--color-text);
+}
+
+.r1-chip-stopped {
+  padding: var(--space-xs) var(--space-m);
+  border-radius: var(--radius-pill);
+  background: var(--color-alert);
+  color: var(--color-text);
+  font-size: var(--r1-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+}
+
+.r1-stop-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--r1-gap);
+  min-width: 0;
+  font-size: var(--r1-size-text);
+}
+
+.r1-quiet {
+  color: var(--color-text-secondary);
+}
+
+/* A question (#200039698, R1Ask): the question at 20 / 800, then the PM session's reason at 17 / 500 in Cloud 400. */
+.r1-question {
+  font-size: var(--r1-size-title);
+  font-weight: var(--font-weight-heavy);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.r1-stop-reason {
+  color: var(--color-text-secondary);
+  font-size: var(--r1-size-text);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* Its options, in the other Devs' tiles' place: 64-px bars on Cloud 800, the PM session's pick in the Dev's colour.
+   More than three scroll, so the question keeps its room. */
+.r1-options {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--r1-gap);
+  max-height: calc(3 * var(--bar-height) + 2 * var(--r1-gap));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.r1-option {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--r1-gap);
+  min-height: var(--bar-height);
+  padding: 0 var(--space-l);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-transform: uppercase;
+}
+
+.r1-option-dev-1 {
+  background: var(--color-dev-1);
+  color: var(--color-bg);
+}
+
+.r1-option-dev-2 {
+  background: var(--color-dev-2);
+  color: var(--color-bg);
+}
+
+.r1-option-idle {
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+
+.r1-option-label {
+  min-width: 0;
+  font-size: var(--r1-size-title);
+  font-weight: var(--font-weight-heavy);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.r1-option-pick {
+  flex: none;
+  font-size: var(--r1-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+}
+
+/* A lost Mac (#200039698, R1NotConnected): under the notice's 92% veil the panel dims to 0.35 — all but the product
+   and the lost laptop, which say what happened. */
+.r1-lost > :not(.r1-header),
+.r1-lost .r1-dots {
+  opacity: var(--opacity-off);
+}
+
+.r1-command {
+  font-family: var(--font-family-code);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The other Devs, side by side; more than fit scroll sideways. */
+.r1-others {
+  display: flex;
+  flex: none;
+  gap: var(--r1-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+}
+
+.r1-small {
+  display: flex;
+  flex: 1 0 45%;
+  min-width: 0;
+  padding: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+/* The whole small tile is its tap target (#200039671), with nothing of a button's own look. */
+.r1-small-tap {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--r1-gap);
+  min-width: 0;
+  padding: var(--space-m);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.r1-small-stage {
+  font-size: var(--r1-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.r1-small-stopped .r1-small-stage,
+.r1-small-stage-alert {
+  color: var(--color-alert);
+}
+
+/* One bar at the bottom: dark when there is nothing to do, white with the action's name when there is. */
+.r1-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--r1-gap);
+  min-height: var(--bar-height);
+  padding: 0 var(--space-xl);
+  border-radius: var(--radius-card);
+  font-size: var(--r1-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+}
+
+.r1-bar-empty {
+  background: var(--color-surface);
+  color: var(--color-text-tertiary);
+}
+
+.r1-bar-next {
+  padding: 0;
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-size: var(--r1-size-title);
+  font-weight: var(--font-weight-heavy);
+}
+
+/* Something waits but cannot be tapped — for the phone's reasons, said here in quiet words (#200039624). */
+.r1-bar-locked {
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+}
+
+/* The tap target is the whole white bar (#200039624): the action on the left, what the tap does on the right. */
+.r1-tap {
+  display: flex;
+  flex: 1 1 auto;
+  align-self: stretch;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--r1-gap);
+  padding: 0 var(--space-xl);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  /* The preview's bar is a link (#200039666): no underline, as the button bars. */
+  text-decoration: none;
+  text-align: left;
+}
+
+.r1-tap-hint {
+  flex: none;
+  font-size: var(--r1-size-label);
+  font-weight: var(--font-weight-strong);
+}
+
+.r1-tap-refused {
+  font-size: var(--r1-size-label);
+  font-weight: var(--font-weight-strong);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* Accept or reject? (#200039728, R1Choose): two Cloud 800 tiles the same size in the bar's place; only the word is
+   coloured — REJECT Peach 700, ACCEPT Mint — and TAP on the right in Cloud 400. */
+.r1-bar-choose {
+  padding: 0;
+}
+
+.r1-choose {
+  display: flex;
+  flex: 1 1 0;
+  align-self: stretch;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--r1-gap);
+  min-width: 0;
+  padding: 0 var(--space-l);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+
+.r1-choose:disabled {
+  opacity: var(--opacity-off);
+}
+
+.r1-choose-reject,
+.r1-choose-accept {
+  font-size: var(--r1-size-title);
+  font-weight: var(--font-weight-heavy);
+  letter-spacing: normal;
+}
+
+.r1-choose-reject {
+  color: var(--color-alert);
+}
+
+.r1-choose-accept {
+  color: var(--color-mint);
+}
+
+.r1-choose .r1-tap-refused {
+  color: var(--color-text);
+}
+
+/* A permission's answer the Mac refused, just above the bar. */
+.r1-refusal {
+  flex: none;
+  padding: 0 var(--space-l);
+  color: var(--color-alert);
+  font-size: var(--r1-size-text);
+}
+
+/* A permission: Allow once in the Dev's colour, Deny outlined. The bar itself is then only their row. */
+.r1-bar-stop {
+  padding: 0;
+}
+
+.r1-allow,
+.r1-deny {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  border-radius: var(--radius-card);
+  font-family: inherit;
+  font-size: var(--r1-size-title);
+  font-weight: var(--font-weight-heavy);
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+
+.r1-allow {
+  flex: 1 1 auto;
+  border: 0;
+  color: var(--color-bg);
+}
+
+.r1-allow-dev-1 {
+  background: var(--color-dev-1);
+}
+
+.r1-allow-dev-2 {
+  background: var(--color-dev-2);
+}
+
+.r1-allow-idle {
+  background: var(--color-text);
+}
+
+.r1-deny {
+  flex: none;
+  width: var(--r1-deny-width);
+  border: var(--border-width-outline) solid var(--color-text-secondary);
+  background: transparent;
+  color: var(--color-text);
+}
+
+/* While the R1 asks once more (#200039624): one big tile in the Dev's colour, from the design's "R1 · confirm (after
+   1st tap)" board. The count to the cancel takes the header dots' place. */
+.r1-cancels {
+  color: var(--color-text-secondary);
+}
+
+.r1-ask-question {
+  font-size: var(--r1-size-word);
+  font-weight: var(--font-weight-heavy);
+  letter-spacing: normal;
+  line-height: var(--line-height-display);
+}
+
+.r1-ask-what {
+  font-size: var(--r1-size-text);
+  line-height: var(--line-height-body);
+  white-space: pre-line;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+/* What to check on the Mac (#200039690): its own line under the label, wrapping — two lines at most on the R1. */
+.r1-ask-detail {
+  font-size: var(--r1-size-label);
+  line-height: var(--line-height-body);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* The PM's comment on REJECT? (#200039728, R1RejectReady): two lines at most, at the story's size. */
+.r1-ask-comment {
+  font-size: var(--r1-size-text);
+  line-height: var(--line-height-body);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* Drain to merge (#200039655), from the design's "R1 · merge: colour drains as the wheel turns" board. The dark strip
+   on top backs out; it says who and how long the merge has waited. */
+.r1-back-out {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--r1-gap);
+  min-height: var(--bar-height);
+  padding: 0 var(--space-xl);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-family: inherit;
+}
+
+.r1-back-out-who {
+  font-size: var(--r1-size-title);
+  font-weight: var(--font-weight-heavy);
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+/* The card takes the rest; its ground is the R1's black where the colour has gone. Everything to read is at its top. */
+.r1-merge {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.r1-drain {
+  flex: 1 1 auto;
+  border-radius: var(--radius-card);
+  background: var(--color-r1-ground);
+}
+
+.r1-merge-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  height: 100%;
+  box-sizing: border-box;
+  padding: var(--space-l) var(--space-l);
+}
+
+.r1-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The strip and the merge card, MERGED playing over both once drained (#200039657, DoneMoment.css). */
+.r1-merge-stage .done-leaving {
+  gap: var(--r1-gap);
+}
+
+/* No focus outline on the R1 (#200039671): the wheel's keys made Chrome draw its own around the small tiles' row (a
+   focusable scroller) and the bar. The big tile and the header dots already say which Dev is shown. The Flip keeps
+   its :focus-visible ring (MonitorScreen.css). */
+.r1 :focus,
+.r1 :focus-visible {
+  outline: none;
+}
+
+/* The big tile's stage (#200039672): the room the big tile fills, where it slides out with the wheel and the next
+   Dev's tile slides in. Nothing shows outside it while they slide. */
+.r1-stage {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+}
+
+.r1-stage-slot {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.r1-tile-leaving {
+  position: absolute;
+  inset: 0;
+}

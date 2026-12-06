@@ -1,0 +1,177 @@
+/* Drain to merge on the Flip (#200039655), from the design's "Flip · merge ready" and "Flip · holding to merge"
+   boards. The card takes the whole half; its ground is Cloud 900 where the colour has gone. Everything to read is at
+   the top, left-aligned; the button the finger holds sits at the bottom. */
+.actions-card.actions-card-drain {
+  flex: 1 1 auto;
+  padding: 0;
+  background: none;
+  text-align: left;
+}
+
+.hold-merge {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.hold-drain {
+  flex: 1 1 auto;
+  border-radius: var(--radius-card);
+  background: var(--color-bg);
+}
+
+.hold-merge-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  height: 100%;
+  box-sizing: border-box;
+  padding: var(--space-l);
+}
+
+.hold-merge-head,
+.hold-merge-checks {
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+}
+
+.hold-merge-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+
+.hold-merge-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.hold-merge-hint {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+}
+
+.hold-merge-question {
+  font-size: var(--font-size-word);
+  font-weight: var(--font-weight-heavy);
+  letter-spacing: normal;
+  line-height: var(--line-height-display);
+}
+
+.hold-merge-what {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+}
+
+/* What to check on the Mac (#200039690), or what the Dev reported (#200039700): its own line under the label, wrapping —
+   three lines at most, ending in "…", and the first to give up height so the hold button stays on the card. */
+.hold-merge-detail {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+  min-height: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+/* The PM's comment on REJECT? (#200039728, FlipRejectReady): its start, two lines at most. It never shrinks — short of
+   room, other things on the card give way (the queries below). */
+.hold-merge-comment {
+  flex-shrink: 0;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* Short of room, REJECT? gives way — one thing a step, and only when it measures that its content does not fit
+   (use-give-way; preview feedback on f4b7baa: heights worked out ahead did not match the phone). data-give-way lists
+   the steps taken. First the hint above the question — the button already says to hold. */
+.hold-merge-body[data-give-way~="1"] > .hold-merge-hint {
+  display: none;
+}
+
+/* Then the parts sit closer. */
+.hold-merge-body[data-give-way~="2"] {
+  gap: var(--space-s);
+  padding: var(--space-m) var(--space-l);
+}
+
+/* Then the line under the comment ("… starts again with this comment"). */
+.hold-merge-body[data-give-way~="3"] > .hold-merge-comment + .hold-merge-checks {
+  display: none;
+}
+
+/* Then the comment keeps one line. */
+.hold-merge-body[data-give-way~="4"] > .hold-merge-comment {
+  -webkit-line-clamp: 1;
+}
+
+/* Last, the comment's label — its quotes still say what it is. */
+.hold-merge-body[data-give-way~="5"] > .hold-merge-checks:has(+ .hold-merge-comment) {
+  display: none;
+}
+
+/* The bottom row: the hold button, with BACK to its left when there is a choice to go back to (#200039728). */
+.hold-merge-row {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-s);
+  margin-top: auto;
+}
+
+.hold-merge-back {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--back-width);
+  min-height: var(--bar-height);
+  border: var(--border-width-outline) solid currentColor;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+}
+
+/* The dark pill the finger holds, on the colour and on the ground alike. No text selection or callout on a long
+   press, and the browser must not take the touch for a scroll. */
+.hold-merge-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-height: var(--bar-height);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.hold-merge-button:disabled {
+  border: var(--border-width-outline) dashed currentColor;
+  background: none;
+  color: inherit;
+  opacity: var(--opacity-off);
+}

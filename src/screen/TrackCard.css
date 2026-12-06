@@ -1,0 +1,301 @@
+/* No padding here: it is on .track-tap, so the whole card is the tap target (#200039448). A Dev's card is filled
+   with its colour and has no edge of its own (#200039541). */
+.track-card {
+  position: relative;
+  border: 0;
+  border-radius: var(--radius-card);
+}
+
+/* A working Dev's card in its own colour, everything on it dark (#200039541). */
+.track-card-dev-1 {
+  background: var(--color-dev-1);
+  --card-color: var(--color-dev-1);
+  color: var(--color-bg);
+}
+
+.track-card-dev-2 {
+  background: var(--color-dev-2);
+  --card-color: var(--color-dev-2);
+  color: var(--color-bg);
+}
+
+/* An idle Dev's card: Cloud 700, light text. */
+.track-card-idle {
+  background: var(--color-quiet);
+  --card-color: var(--color-quiet);
+  color: var(--color-text);
+}
+
+.track-card-idle .track-story {
+  color: var(--color-text-secondary);
+}
+
+/* The whole card is one tap target that picks its Dev for the bottom half (#200039448). It looks like the card,
+   not like a button: the card itself carries the border. */
+.track-tap {
+  display: block;
+  width: 100%;
+  padding: var(--space-l) var(--space-l);
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  transition: transform var(--motion-press);
+}
+
+/* Pressed, the card sinks a little in its own rounded shape (#200039659) — the tap highlight is off (global.css). */
+.track-tap:active {
+  transform: scale(var(--press-scale));
+}
+
+.track-tap:focus-visible {
+  outline: var(--border-width-alert) solid var(--color-text);
+}
+
+.track-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.track-dev {
+  flex: none;
+  font-size: var(--font-size-name);
+  font-weight: var(--font-weight-heavy);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height);
+}
+
+/* The stage as a dark pill chip on every card (#200039541), a style-guide label. A CI result is told here by its
+   mark (✓ / ✕), never by a colour of its own. It shares its row with the name and never runs past the card
+   (#200039659): one line high, it may shrink, and when the row is too narrow its time wraps onto a second line that is
+   hidden — the time goes first, the stage stays. overflow: hidden clips at the padding edge, so the chip has no
+   vertical padding: its line is as tall as the chip and the second line starts below it, out of sight (#200039670). */
+.track-stage {
+  --stage-chip-height: calc(var(--font-size-label) * var(--line-height) + 2 * var(--space-xs));
+  display: inline-flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+  height: var(--stage-chip-height);
+  overflow: hidden;
+  margin-left: auto;
+  padding: 0 var(--space-m);
+  box-sizing: border-box;
+  line-height: var(--stage-chip-height);
+  white-space: nowrap;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+}
+
+/* A start that never began (#200039673): Peach 700 on the chip's dark ground, like a refusal. */
+.track-stage-alert {
+  color: var(--color-alert);
+}
+
+/* Too narrow even for the stage alone: it ends in an ellipsis rather than leaving the chip. */
+.track-stage-name {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The stage changed while I watched (#200039572): its text fades in over the old, timed from motion.ts. */
+.track-stage-name-new {
+  animation: change-in var(--motion-change-in) var(--motion-arrive-ease);
+}
+
+@keyframes change-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Its leading space is kept (pre), so the stage and the time read apart on one line. */
+.track-stage-time {
+  white-space: pre;
+}
+
+.track-story {
+  display: block;
+  margin-top: var(--space-s);
+  overflow: hidden;
+  color: inherit;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* How far the story has come, under it, in seven steps (#200039542): a reached step in the card's dark, one not
+   reached yet in Cloud 900 at 20% over the card's colour (--card-color, set by each card) — one rule for every card.
+   Only a working Dev's card has a bar. */
+.track-steps {
+  display: flex;
+  gap: var(--space-xs);
+  margin-top: var(--space-s);
+}
+
+.track-step {
+  flex: 1;
+  height: var(--step-height);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--card-color) var(--step-empty-mix), var(--color-bg));
+  /* The next step fills in when the story moves on (#200039572) — only then: nothing changes, nothing moves. */
+  transition: background var(--motion-step-fill) var(--motion-arrive-ease);
+}
+
+/* .track-card in front, so a reached step outranks .track-step whatever the order. */
+.track-card .track-step-filled {
+  background: var(--color-bg);
+}
+
+/* A working card the source gave no colour is gray (#200039541): its reached steps are light, as its text is. */
+.track-card-idle .track-step-filled {
+  background: var(--color-text);
+}
+
+/* The Dev the bottom half is about has the big card (#200039682), every other Dev a slim row: size alone says which
+   is shown — no ring, no dimming, every card in its colour (Heewon, 2026-12-05). The big card fills what the slim
+   rows leave under the header; with three or more Devs it shrinks and clips its own content.
+   Its layout constants live here, not in tokens.css (#200039694): they are sums of the card's own parts, not design
+   values. --big-card-room is its height for everything but the number's line: the tap's padding 2×16, the name's line
+   24×1.25, the number's top margin 4, the story's margin 8 and two lines 2×15×1.35, the bar's gap 8 and 6 (128.5).
+   Short of room the number shrinks to no less than --big-number-min, 56; --big-card-min-height is the least the card
+   keeps: --big-card-room without the story (8 + 2×15×1.35) plus the number's line at 56 (133.2, rounded up). */
+.track-card-big {
+  --big-card-room: 8.03125rem;
+  --big-number-min: 3.5rem;
+  --big-card-min-height: 8.375rem;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  /* Never shorter than its name, the number at 56 and the bar: with five or six Devs the list scrolls its slim rows. */
+  min-height: var(--big-card-min-height);
+  overflow: hidden;
+  /* Its own height sizes the big number (preview feedback on 626b80a). */
+  container-type: size;
+}
+
+/* Its button lays the card out top to bottom: name and chip, the big number, the story, and the bar at the foot. */
+.track-card-big .track-tap {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The time waited at this stage, read the same as the R1's big tile; it changes in place every second, unanimated. */
+/* Short of room it gives way first (preview feedback on 626b80a): sized so its line fits the card's height left after
+   --big-card-room, between 88 and 56. */
+.track-big-number {
+  display: block;
+  flex: none;
+  margin-top: var(--space-xs);
+  font-size: clamp(var(--big-number-min), calc((100cqh - var(--big-card-room)) / var(--line-height-display)), var(--font-size-timer));
+  font-weight: var(--font-weight-heavy);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--letter-spacing-display);
+  line-height: var(--line-height-display);
+}
+
+/* The story on up to two lines. Still short of room once the number is at 56, it gives way next — to one line, and
+   past that it is clipped — so the bar under it is never cut. */
+.track-card-big .track-story {
+  display: -webkit-box;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+
+/* Where the number reaches 56: --big-card-room + 56 × --line-height-display (a query cannot read a token;
+   layout.test.ts checks the sum). */
+@container (max-height: 11.35625rem) {
+  .track-card-big .track-story {
+    -webkit-line-clamp: 1;
+  }
+}
+
+/* The bar sits at the card's foot, however tall the card is, and is the last thing kept. */
+.track-card-big .track-steps {
+  flex: none;
+  margin-top: auto;
+  padding-top: var(--space-s);
+}
+
+/* A slim row: the name and one "stage · time" chip, at its own height whatever else is on the page. */
+.track-card-slim {
+  flex: none;
+  height: var(--row-height);
+  border-radius: var(--radius-card);
+}
+
+.track-card-slim .track-tap {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding-block: 0;
+  box-sizing: border-box;
+}
+
+.track-card-slim .track-head {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.track-card-slim .track-dev {
+  font-size: var(--font-size-title);
+}
+
+/* A Dev stopped and waiting (#200039297): its card keeps its colour with a Peach 700 line (--border-width-alert) inside its edge
+   (#200039694, the canvas's sheet — no longer a ring outside it with a gap), and its chip is white on Peach 700
+   (#200039541). */
+.track-card-stopped {
+  outline: var(--border-width-alert) solid var(--color-alert);
+  outline-offset: calc(-1 * var(--border-width-alert));
+}
+
+.track-card-stopped .track-stage {
+  background: var(--color-alert);
+  color: var(--color-text);
+}
+
+/* A Dev that stops while I watch (#200039572): the Peach line swells inward from the card's edge and settles back to
+   the ring, once — the sound already marks the stop. Over the card, never in the way of a tap. */
+.track-stop-pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: stop-pulse var(--motion-stop-pulse) var(--motion-arrive-ease) 1 forwards;
+}
+
+@keyframes stop-pulse {
+  from {
+    box-shadow: inset 0 0 0 var(--stop-pulse-reach) var(--color-alert);
+  }
+  to {
+    box-shadow: inset 0 0 0 var(--border-width-alert) var(--color-alert);
+    opacity: 0;
+  }
+}
+
+/* Reduced motion: the ring is just there, and the chip's text still fades over. */
+@media (prefers-reduced-motion: reduce) {
+  .track-stop-pulse {
+    display: none;
+  }
+}

@@ -1,0 +1,40 @@
+/* Drain to confirm (#200039655), from the design's "Drain to confirm" row. The ground shows where the colour has
+   gone (each screen sets it: black on the R1, Cloud 900 on the Flip) and the words stay there in quiet Cloud 700;
+   under the colour they are Cloud 900. */
+.drain {
+  position: relative;
+  overflow: hidden;
+  color: var(--color-quiet);
+}
+
+/* The quiet copy is in the flow, so the gauge is as tall as its words; the coloured copy lies over it. */
+.drain-quiet {
+  position: relative;
+  height: 100%;
+}
+
+.drain-colour {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(calc(var(--drain, 0) * 100%) 0 0 0);
+  color: var(--color-bg);
+  pointer-events: none;
+}
+
+.drain-colour-dev-1 {
+  background: var(--color-dev-1);
+}
+
+.drain-colour-dev-2 {
+  background: var(--color-dev-2);
+}
+
+.drain-colour-idle {
+  background: var(--color-quiet);
+  color: var(--color-text);
+}
+
+/* A Reject stays neutral (#200039728): it drains Cloud 400, dark words on it. */
+.drain-colour-reject {
+  background: var(--color-text-secondary);
+}

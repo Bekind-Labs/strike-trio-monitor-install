@@ -1,0 +1,54 @@
+/* The Mac keys (#200039686, canvas "Handoff to code" 1): neutral Cloud 800 keys sharing the row, 48 high, radius 16 —
+   quiet next to the Dev colours. The white logo is 24, the header's icon size — one step under the canvas's 32 (preview
+   feedback on 452f821, Heewon). The gap is the screen's own: 8 on the Flip, 6 on the R1. */
+.mac-keys {
+  display: flex;
+  flex: none;
+  gap: var(--space-s);
+  width: 100%;
+}
+
+.r1 .mac-keys {
+  gap: var(--r1-gap);
+}
+
+.mac-key {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--button-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+  transition: transform var(--motion-press);
+}
+
+.mac-key:active {
+  transform: scale(var(--press-scale));
+}
+
+.mac-key:focus-visible {
+  outline: var(--border-width-alert) solid var(--color-text);
+}
+
+/* The Mac could not bring the app forward: the key's edge says so until its next tap — quiet, not "needs you". */
+.mac-key-failed {
+  outline: var(--border-width-outline) dashed var(--color-text-tertiary);
+  outline-offset: calc(-1 * var(--border-width-outline));
+}
+
+.mac-key-logo {
+  display: block;
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+/* On the Flip the row sits at the foot of the bottom half, 12 under what is above it (canvas FlipKeys). */
+.monitor-actions > .mac-keys {
+  margin-top: var(--space-m);
+}

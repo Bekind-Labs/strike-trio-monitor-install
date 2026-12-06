@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "monitor": "b35db2498e0612a4f530b15f7acf8dd8d9eea736",
+  "minSkillVersion": "2.0.0",
+  "files": [
+    {
+      "path": "project-files/commands/lib/permission-wait.mjs",
+      "to": "commands/lib/permission-wait.mjs",
+      "executable": false
+    },
+    {
+      "path": "project-files/commands/lib/tmux-dev.sh",
+      "to": "commands/lib/tmux-dev.sh",
+      "executable": false
+    },
+    {
+      "path": "project-files/commands/lib/tmux-dev.conf",
+      "to": "commands/lib/tmux-dev.conf",
+      "executable": false
+    }
+  ]
+}

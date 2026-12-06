@@ -1,0 +1,13 @@
+/* The DEMO DATA mark (#200039691): a quiet Cloud label in the header line, never over the bar or the cards. */
+.demo-mark {
+  flex: none;
+  align-self: center;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  white-space: nowrap;
+  padding: var(--space-xs) var(--space-s);
+  border: var(--border-width-outline) solid var(--color-quiet);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-tertiary);
+}

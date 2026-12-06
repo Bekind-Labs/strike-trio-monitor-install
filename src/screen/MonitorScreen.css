@@ -1,0 +1,171 @@
+/* Pinned to the viewport, not sized by 100dvh: the page itself has nothing to scroll, so a long answer can never
+   move the cards with it (#200039400 — on the Flip5 the whole page scrolled). */
+.monitor {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  /* One column that never grows past the screen, whatever its content (#200039394). */
+  grid-template-columns: minmax(0, 1fr);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.monitor-half {
+  min-height: 0;
+  padding: var(--space-m);
+}
+
+/* The status lines, then one product per page, then the dots just above the fold (#200039449). The half itself
+   never scrolls: each page scrolls its own cards. */
+.monitor-tracks {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* A PM session not listening belongs to its product (#200039570): outlined in Peach 700, next to its name. */
+.pm-not-listening {
+  flex: none;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: var(--space-xs) var(--space-m);
+  border: var(--border-width-outline) solid var(--color-alert);
+  border-radius: var(--radius-pill);
+  color: var(--color-alert);
+}
+
+/* While the Mac is lost, what may be stale dims; the header line with its icon stays bright (#200039573). */
+.monitor-lost .track-list {
+  opacity: var(--opacity-off);
+}
+
+.monitor-lost .page-dots {
+  opacity: var(--opacity-off);
+}
+
+/* The bottom half says it (#200039697): the notice stays bright, only the Mac keys under it dim, 12 under it. */
+.actions-keys-off {
+  flex: none;
+  margin-top: var(--space-m);
+  opacity: var(--opacity-off);
+}
+
+/* The bottom half itself never scrolls: what it shows shrinks to fit, and only .actions-scroll scrolls (#200039400). */
+.monitor-actions {
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  border-top: var(--border-width) solid var(--color-quiet);
+  overflow: hidden;
+}
+
+/* The long text of an action or a stop, between who it is for and its buttons (#200039400): it gives up its
+   height first, and scrolls inside itself, so the buttons above and below stay on the screen. */
+.actions-scroll {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  gap: var(--space-s);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+/* Scrolls when it truly does not fit, with no bar (#200039659). */
+.actions-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Instead of "Nothing to do" while the PM session has left an event unread (#200039658): what and what to do. */
+.actions-not-listening {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xs);
+  text-align: center;
+}
+
+.actions-not-listening p {
+  margin: 0;
+}
+
+.actions-not-listening-title {
+  color: var(--color-text);
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-strong);
+}
+
+.actions-not-listening-advice {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+}
+
+.actions-not-heard {
+  color: var(--color-text);
+}
+
+/* The action (or "Nothing to do") with what the Mac last started under it (#200039291). */
+.actions-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  min-height: 0;
+  /* The space above the Mac keys is hard (preview feedback on #200039695): what does not fit is clipped here, never
+     drawn over the key row. Each state fits itself inside it. */
+  overflow: hidden;
+  gap: var(--space-m);
+  width: 100%;
+}
+
+/* The quiet lines under the card (#200039654): held sentences, what the Mac last ran and the
+   stories waiting for my Accept. The card keeps the main place: these give up their height first (a shrink factor
+   far above the card's), keep at least one line in view, and scroll here — the half itself never does (#200039400). */
+.actions-quiet {
+  display: flex;
+  flex: 0 1000 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-s);
+  width: 100%;
+  min-height: var(--touch-target);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.actions-quiet::-webkit-scrollbar {
+  display: none;
+}
+
+.actions-quiet:empty {
+  display: none;
+}
+
+/* A merged story waiting for my Accept, with its own link on its line (#200039654). */
+
+/* What the Mac last started from a button press (#200039291), until a newer action is set. */
+.actions-last-run {
+  margin: 0;
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+  overflow-wrap: anywhere;
+}
+
+.connection {
+  margin: 0 0 var(--space-s);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+}

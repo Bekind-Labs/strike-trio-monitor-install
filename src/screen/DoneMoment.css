@@ -1,0 +1,128 @@
+/* The calm done moment (#200039701), from the canvas's FlipDoneCalm and R1DoneCalm boards: over the drained card, on
+   the screen's own ground (black on the R1, Cloud 900 on the Flip) — it has no ground of its own, so the card shows
+   through as it fades. The word and the meta line are in the Dev's colour. GSAP fades the word, the drop, the check
+   and who it was for. */
+.done-stage,
+.done-leaving {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.done-stage {
+  position: relative;
+}
+
+.done-moment {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-l);
+  padding: 0 var(--space-l);
+  pointer-events: none;
+}
+
+/* The check's box: the drop sits on the check's first point, (4, 12.5) of its 24-unit viewBox, and the check draws
+   out of it. */
+.done-moment-tick-box {
+  position: relative;
+  flex: none;
+  width: var(--done-check-size);
+  height: var(--done-check-size);
+}
+
+.done-moment-drop {
+  position: absolute;
+  left: calc(var(--done-check-size) * 4 / 24);
+  top: calc(var(--done-check-size) * 12.5 / 24);
+  width: var(--done-drop-size);
+  height: var(--done-drop-size);
+  margin: calc(var(--done-drop-size) / -2) 0 0 calc(var(--done-drop-size) / -2);
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  transform: scale(0);
+}
+
+.done-moment-word {
+  display: block;
+  transform-origin: 0% 50%;
+  font-size: var(--font-size-word);
+  font-weight: var(--font-weight-heavy);
+  letter-spacing: normal;
+  line-height: var(--line-height-display);
+  white-space: nowrap;
+}
+
+.done-moment-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+}
+
+/* On the Flip, who, which PR and on a merge the countdown are one caps line, never two (#200039697, FlipMerged). The
+   R1 is left as it was. */
+.monitor .done-moment-meta {
+  white-space: nowrap;
+}
+
+.r1 .done-moment-meta {
+  flex-wrap: wrap;
+  row-gap: var(--space-m);
+  font-size: var(--r1-size-label);
+}
+
+/* On the R1 a merge counts down on a line of its own under who it was for, in Cloud 400 (#200039698, R1Merged). */
+.r1 .done-moment-back-line {
+  flex-basis: 100%;
+  color: var(--color-text-secondary);
+}
+
+/* The R1 says MERGED or ACCEPTED at its one big-word size, as it asks MERGE? (#200039694). */
+.r1 .done-moment-word {
+  font-size: var(--r1-size-word);
+}
+
+.done-moment-tick {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.done-moment-dev-1 {
+  color: var(--color-dev-1);
+}
+
+.done-moment-dev-2 {
+  color: var(--color-dev-2);
+}
+
+.done-moment-idle {
+  color: var(--color-text);
+}
+
+/* REJECTED (#200039728, FlipRejectDone and R1RejectDone): Cloud 400, and the drop sits on the redo arrow's first point,
+   (20, 12) of its 24-unit viewBox. */
+.done-moment-reject {
+  color: var(--color-text-secondary);
+}
+
+.done-moment-redo .done-moment-drop {
+  left: calc(var(--done-check-size) * 20 / 24);
+  top: calc(var(--done-check-size) * 12 / 24);
+}

@@ -1,0 +1,125 @@
+/* The products side by side, a page wide each (#200039449). A swipe is the browser's own scroll, snapped to a
+   page; it stops at the row's edge instead of becoming the browser's back gesture. */
+.product-pages {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+/* One product: nothing to swipe. */
+.product-pages-single {
+  overflow-x: hidden;
+}
+
+/* A page holds still: its name on top, its card list under it, and only the list scrolls (#200039567) — so every
+   page shows its name at the same height and its cards start right below it, however far each was scrolled. */
+.product-page {
+  display: flex;
+  flex: 0 0 100%;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+/* The page's header line, once, above its Dev cards (#200039449) — the cards no longer carry the product. It is
+   outside the list's scroll, so it never scrolls away (#200039567). */
+.product-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-s);
+  min-width: 0;
+  margin: 0 0 var(--space-s);
+  padding: 0 var(--space-xs);
+}
+
+/* One header line (#200039573): the product's name on the left, its warning next to it, the Mac on the right.
+   Nothing in it wraps or gives way: the name and the lost time stay whole (Flip preview feedback, 2026-12-04). */
+.product-name {
+  flex: none;
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-product);
+  font-weight: var(--font-weight-heavy);
+  letter-spacing: var(--letter-spacing-tight);
+  white-space: nowrap;
+}
+
+/* One dot per product, just above the fold (#200039449). Canvas "On MON — FBK PM not listening" (#200039751): a
+   small outline is a page not shown, the page I'm on is filled in Cloud 100 (never a Dev's colour, #200039570), and a
+   product that needs me — a stop, its PM session not listening, a next action — is ringed Peach 700: its border grows to
+   --border-width-outline inside the same --dot-size. Each dot is a button: tapping it goes to that product. Its tap area
+   is --touch-target; the dot it draws stays small. */
+.page-dots {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.page-dot::before {
+  content: "";
+  box-sizing: border-box;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border: var(--border-width) solid currentColor;
+  border-radius: 50%;
+  background: none;
+}
+
+.page-dot-current {
+  color: var(--color-text);
+}
+
+.page-dot-current::before {
+  background: currentColor;
+}
+
+.page-dot-waiting {
+  color: var(--color-alert);
+}
+
+.page-dot-waiting::before {
+  border-width: var(--border-width-outline);
+}
+
+/* A product's cards, the one thing on its page that scrolls (#200039567). It holds that scroll at its edge
+   (#200039400) but never takes a sideways swipe: overflow-y alone would make it a sideways scroll container too,
+   and the swipe would stop on the cards instead of reaching the row (preview feedback, 161a7ce). No room around the
+   cards: a stopped card's Peach line is inside it (#200039694), so nothing sticks out for the list to clip. */
+.track-list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-m);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  list-style: none;
+}

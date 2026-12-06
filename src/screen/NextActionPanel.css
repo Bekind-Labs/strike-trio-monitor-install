@@ -1,0 +1,283 @@
+/* The bottom half is one big card in the colour of the Dev it is about (#200039543): filled with that Dev's colour
+   for a next action, the stopped card for a stop. Its long text scrolls in the middle; its buttons sit at the bottom. */
+.actions-card {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  /* Squeezed below its content, it clips its own instead of drawing over the quiet lines (#200039654). */
+  overflow: hidden;
+  gap: var(--space-m);
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-l) var(--space-l) var(--space-l);
+  /* Sized to its content and at the bottom of its half (#200039659); the auto margin wins over the centring that
+     keeps "Nothing to do" in the middle. */
+  margin-top: auto;
+  border-radius: var(--radius-card);
+  background: var(--card-color);
+  /* Every action card reads from the left, as the canvas draws them (#200039696). */
+  text-align: left;
+}
+
+.actions-card p {
+  margin: 0;
+}
+
+.actions-card .actions-scroll {
+  margin-bottom: auto;
+}
+
+/* Each Dev's colour, as on its card in the top half; dark text on it. */
+.actions-card-dev-1 {
+  --card-color: var(--color-dev-1);
+  color: var(--color-bg);
+}
+
+.actions-card-dev-2 {
+  --card-color: var(--color-dev-2);
+  color: var(--color-bg);
+}
+
+/* A Dev whose card is gray: Cloud 700, light text. */
+.actions-card-idle {
+  --card-color: var(--color-quiet);
+  color: var(--color-text);
+}
+
+/* Who it is for, said once as a small style-guide label (#200039659): MON · ECHO · #200039654. */
+.next-action-to {
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+/* The pills of the bottom half (#200039543): --button-height high, fully rounded, a style-guide label. */
+.next-action-button,
+.confirm-run-cancel,
+.confirm-run-confirm,
+.preview-link,
+.stop-answer {
+  min-height: var(--button-height);
+  padding: var(--space-s) var(--space-l);
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  transition: transform var(--motion-press);
+}
+
+/* Pressed, a pill sinks a little in its own shape (#200039659). A disabled one does not move. */
+.next-action-button:active:enabled,
+.confirm-run-cancel:active:enabled,
+.confirm-run-confirm:active:enabled,
+.preview-link:active,
+.stop-answer:active:enabled {
+  transform: scale(var(--press-scale));
+}
+
+/* The two pills of a next action as the canvas draws them (FlipSayLocked · FlipSayOpen, #200039697 preview feedback):
+   48 high, a heavy 12 label, one line — "✓ PREVIEW OPENED" broke onto two. A long reply's label ends in an ellipsis. */
+.next-action-button,
+.preview-link {
+  height: var(--button-height);
+  padding-block: 0;
+  overflow: hidden;
+  font-weight: var(--font-weight-heavy);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Two pills side by side (#200039659): "Open preview" and the button; one alone takes the whole row. */
+.next-action-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: var(--space-s);
+}
+
+/* The one button: a dark pill with light text. */
+.next-action-button,
+.confirm-run-confirm {
+  border: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+/* Not pressable yet (locked, or no Mac): a dashed outline in the card's text colour, so it reads neither as the
+   button nor as the outlined step before it ("Open preview"). */
+.next-action-button:disabled,
+.confirm-run-confirm:disabled {
+  border: var(--border-width-outline) dashed currentColor;
+  background: none;
+  color: inherit;
+  opacity: var(--opacity-off);
+}
+
+/* Pressed and sent, before the Mac answers (#200039572): it stays sunk in its own look — not the dashed "cannot press"
+   one — so the press shows at once, while it cannot be pressed twice. */
+.next-action-button[data-pressed],
+.confirm-run-confirm[data-pressed] {
+  transform: scale(var(--press-scale));
+  border: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  opacity: 1;
+}
+
+/* The quieter choice, and the step before the button: an outlined pill in the card's text colour. */
+.confirm-run-cancel,
+.preview-link {
+  border: var(--border-width-outline) solid currentColor;
+  background: none;
+  color: inherit;
+}
+
+/* Asked before ready runs on the Mac (#200039291), inside the card it is about. */
+.confirm-run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+/* The question at the action card's main size, its note under it (#200039659). Who it is for is the card's label. */
+.confirm-run-title {
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-heavy);
+  letter-spacing: var(--letter-spacing-tight);
+}
+
+.confirm-run-target {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+}
+
+.confirm-run-note {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+}
+
+.confirm-run-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-m);
+  margin-top: var(--space-s);
+}
+
+/* What runs on the Mac after a press (#200039685): a plain line where the button was — no pill, no border, no fill.
+   A button shape means "press me"; this is not one. */
+.next-action-running {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-s);
+  min-height: var(--touch-target);
+  margin: 0;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  font-weight: var(--font-weight-strong);
+}
+
+/* The small ring turning beside it while the Mac is still at it; its turn is a motion token (motion.ts), set inline. */
+.progress-mark {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--progress-mark-size);
+  height: var(--progress-mark-size);
+  border: var(--progress-mark-width) solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: progress-turn var(--progress-turn) linear infinite;
+}
+
+@keyframes progress-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-mark {
+    animation: none;
+  }
+}
+
+/* A refusal is "needs you": Peach 700 on a dark chip, so it reads on any Dev's colour. */
+.next-action-refused {
+  padding: var(--space-s) var(--space-m);
+  border-radius: var(--radius-card);
+  background: var(--color-bg);
+  color: var(--color-alert);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+}
+
+/* "Open preview" before "PR해" (#200039563): an outlined pill, the step before the button. */
+.preview-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
+/* Why a sentence button is locked (#200039290): the Dev is busy, not an error. A caps label centred under the pills
+   (#200039697, FlipSayLocked). */
+.next-action-locked {
+  color: inherit;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+  text-align: center;
+}
+
+/* The question or summary, at the card's main size (#200039659). */
+.next-action-text {
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-heavy);
+  letter-spacing: var(--letter-spacing-tight);
+  overflow-wrap: anywhere;
+}
+
+.next-action-detail {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+  overflow-wrap: anywhere;
+}
+
+/* When the PM session set it: a caps label (#200039697, FlipSayLocked). */
+.next-action-set {
+  color: inherit;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+}
+
+/* Other actions or stops pending (#200039294, #200039297): tap to show the next one. A plain line in the card's
+   text colour, quieter than the card's own pills. */
+.more-button {
+  align-self: center;
+  padding: var(--space-s) var(--space-l);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  font-weight: var(--font-weight-strong);
+}
+
+.actions-empty {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-title);
+}

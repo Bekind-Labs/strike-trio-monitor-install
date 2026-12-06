@@ -1,0 +1,171 @@
+// Watches the USB cable (#200039282). main.ts calls tick() every ~2 s (spike #200039281):
+//   - unplugging wipes `adb reverse`, so it is re-applied whenever a device is attached without it;
+//   - the monitor is opened on a device with the pairing token after "#", so the token travels over the cable
+//     only and never over HTTP;
+//   - a locked phone does not load that page (#200039314), so the watch waits for the phone to be unlocked,
+//     and if an earlier attempt was never confirmed, it opens the monitor again the moment the phone unlocks.
+// Several devices can be plugged in at once (#200039625, the Flip and the R1): each gets its own `adb -s`,
+// and the monitor opens once per start-up of each device, so an R1 that restarts to an empty screen gets
+// it back, while unplugging one device or restarting the runner leaves the other alone. Every connected
+// device is also told to keep its screen on while plugged in — both are desk panels — once per start-up.
+// After that, the panel opens again whenever the device is left with nothing on screen (#200039641): the R1's
+// launcher is disabled, so a back press that closes the browser leaves Android's fallback home ("Device is
+// starting…"). Any real app in front — Settings, the Flip's home screen — is left alone.
+// Once the panel is open, every tick also lets keepFullScreen look at it (#200039663: the R1's Jelly leaves full
+// screen with its keyboard up on every load of the panel; r1-full-screen.ts).
+import { execFile } from "node:child_process";
+import type { PairingStore } from "./pairing-store.ts";
+import type { AdbState, PairingState } from "./server.ts";
+
+export type AdbResult = { ok: boolean; stdout: string; stderr: string; missing?: boolean };
+export type RunAdb = (args: string[]) => Promise<AdbResult>;
+
+export type AdbWatch = {
+  tick(): Promise<void>;
+  status(): { adb: AdbState; pairing: PairingState };
+  rePair(): void;
+};
+
+type Listed = { serial: string; state: string };
+
+// `adb devices` prints a header, then "<serial>\t<state>" per device (device, unauthorized, offline, ...).
+function devicesFrom(result: AdbResult): Listed[] {
+  if (!result.ok) return [];
+  return result.stdout.split("\n").flatMap((line) => {
+    const match = /^(\S+)\t(\S+)$/.exec(line.trim());
+    return match ? [{ serial: match[1], state: match[2] }] : [];
+  });
+}
+
+function stateOf(devices: Listed[]): AdbState {
+  if (devices.some(({ state }) => state === "device")) return "device";
+  if (devices.some(({ state }) => state === "unauthorized")) return "unauthorized";
+  return "none";
+}
+
+// `dumpsys deviceidle` prints "mScreenLocked=true|false" (Android 10+, checked on One UI 6 / Android 16).
+// null = the phone did not say; the watch then behaves as if it were unlocked, as it did before.
+function lockedFrom(result: AdbResult): boolean | null {
+  const match = /mScreenLocked=(true|false)/.exec(result.stdout);
+  return result.ok && match ? match[1] === "true" : null;
+}
+
+// `am start` can exit 0 and still print "Error: ..." (no browser, intent not resolved).
+const started = (result: AdbResult) => result.ok && !/\bError\b/.test(result.stdout + result.stderr);
+const noSuchApp = (result: AdbResult) => /unable to resolve Intent/.test(result.stdout + result.stderr);
+
+// The activity in front, from `dumpsys activity activities`: the Flip (One UI) prints topResumedActivity,
+// LineageOS prints mResumedActivity. The first resumed line is the one in front. Nothing open = the fallback
+// home Android shows when no launcher is enabled; a dump without a resumed line counts as something open.
+function nothingOpenFrom(result: AdbResult): boolean {
+  const front = /ResumedActivity[:=]\s*ActivityRecord\{([^}]*)\}/.exec(result.stdout);
+  return result.ok && front !== null && /\/\S*FallbackHome\b/.test(front[1]);
+}
+
+// A device that ignores the page stays on the fallback home; it is asked again only after this long.
+const REOPEN_GAP_MS = 30_000;
+
+// What the watch remembers about a device while it stays plugged in: which start-up of it this is
+// (a new boot id after every restart), whether it was locked on the last tick, and when the panel was last
+// reopened on an empty screen (null once a real app has been seen in front since).
+type Seen = { boot: string; seenLocked: boolean; reopenedAt: number | null };
+
+export function createAdbWatch({
+  run,
+  port,
+  pairing,
+  now = Date.now,
+  keepFullScreen,
+}: {
+  run: RunAdb;
+  port: number;
+  pairing: PairingStore;
+  now?: () => number;
+  keepFullScreen?: (serial: string) => Promise<void>;
+}): AdbWatch {
+  const mapping = `tcp:${port}`;
+  let adb: AdbState = "none";
+  const seen = new Map<string, Seen>();
+  // The start-up each device was last told to keep its screen on; kept across unplugging.
+  const keptOn = new Map<string, string>();
+
+  async function ensureReverse(on: RunAdb): Promise<boolean> {
+    const list = await on(["reverse", "--list"]);
+    if (list.ok && list.stdout.includes(mapping)) return true;
+    return (await on(["reverse", mapping, mapping])).ok;
+  }
+
+  async function bootOf(on: RunAdb): Promise<string> {
+    const result = await on(["shell", "cat", "/proc/sys/kernel/random/boot_id"]);
+    return (result.ok && result.stdout.trim()) || "unknown";
+  }
+
+  async function openMonitor(on: RunAdb): Promise<boolean> {
+    // adb shell joins its arguments into one remote shell line: quote the URL so the shell keeps it whole.
+    const url = `'http://localhost:${port}/#pair=${pairing.token()}'`;
+    const view = ["shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", url];
+    // Chrome first — the Flip keeps the monitor there. A device without Chrome (the R1 on LineageOS) gets
+    // its own browser; any other failure is tried again on the next tick, never in a different browser.
+    const inChrome = await on([...view, "com.android.chrome"]);
+    if (started(inChrome)) return true;
+    return noSuchApp(inChrome) && started(await on(view));
+  }
+
+  async function reopenOnEmptyScreen(on: RunAdb, device: Seen) {
+    if (!nothingOpenFrom(await on(["shell", "dumpsys", "activity", "activities"]))) {
+      device.reopenedAt = null;
+      return;
+    }
+    if (device.reopenedAt !== null && now() - device.reopenedAt < REOPEN_GAP_MS) return;
+    device.reopenedAt = now();
+    await openMonitor(on);
+  }
+
+  async function tickDevice(serial: string) {
+    const on: RunAdb = (args) => run(["-s", serial, ...args]);
+    if (!(await ensureReverse(on))) return;
+    let device = seen.get(serial);
+    if (!device) seen.set(serial, (device = { boot: await bootOf(on), seenLocked: false, reopenedAt: null }));
+    if (keptOn.get(serial) !== device.boot) {
+      keptOn.set(serial, device.boot);
+      // The setting stays on the device; whether it took or not, the panel still opens.
+      await on(["shell", "svc", "power", "stayon", "usb"]);
+    }
+    const openedThisBoot = pairing.openedOn(serial) === device.boot;
+    const locked = lockedFrom(await on(["shell", "dumpsys", "deviceidle"]));
+    const justUnlocked = device.seenLocked && locked === false;
+    device.seenLocked = locked === true;
+    if (locked === true) return;
+    if (!openedThisBoot || (justUnlocked && !pairing.confirmed())) {
+      if (await openMonitor(on)) pairing.markOpenedOn(serial, device.boot);
+      return;
+    }
+    await reopenOnEmptyScreen(on, device);
+    await keepFullScreen?.(serial);
+  }
+
+  return {
+    async tick() {
+      const listed = await run(["devices"]);
+      const devices = devicesFrom(listed);
+      adb = listed.missing ? "no-adb" : stateOf(devices);
+      const ready = devices.filter(({ state }) => state === "device").map(({ serial }) => serial);
+      // A device that left (unplugged, restarting, offline) is looked at afresh when it comes back.
+      for (const serial of seen.keys()) if (!ready.includes(serial)) seen.delete(serial);
+      for (const serial of ready) await tickDevice(serial);
+    },
+    status: () => ({ adb, pairing: pairing.confirmed() ? "paired" : pairing.delivered() ? "sent" : "waiting" }),
+    rePair: () => pairing.rotate(),
+  };
+}
+
+// Runs the adb program at `path`. A hung adb must not stall the watch, so each call has a time limit.
+export function adbAt(path: string): RunAdb {
+  return (args) =>
+    new Promise((resolve) => {
+      execFile(path, args, { timeout: 4000 }, (error, stdout, stderr) => {
+        const missing = (error as NodeJS.ErrnoException | null)?.code === "ENOENT";
+        resolve({ ok: !error, stdout: String(stdout), stderr: String(stderr), ...(missing ? { missing } : {}) });
+      });
+    });
+}
