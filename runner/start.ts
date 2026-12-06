@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { createAdbWatch, type RunAdb } from "./adb-watch.ts";
 import { loadConfig, loadProjects, saveBranch, type Project } from "./config.ts";
 import { createJellyBrowser, evaluateOverDevtools, fetchDevtoolsJson } from "./jelly-devtools.ts";
+import { createR1AppInstaller, downloadR1App, type InstallR1App } from "./r1-app.ts";
 import { createFullScreenKeeper } from "./r1-full-screen.ts";
 import { openPairingStore } from "./pairing-store.ts";
 import { createNextActionReader, type Log } from "./next-actions.ts";
@@ -83,13 +84,13 @@ function builtCommit(distDir: string): string {
 // readScreen reads a Dev's screen before anything is typed (#200039548): tmux's capture-pane by default.
 // runMacTool runs osascript and open for the Mac keys (#200039686); tests record instead.
 // heldIntervalMs is how often a held sentence checks its Dev; tests shorten it.
-type StartOptions = { configDir: string; distDir: string; adb: RunAdb; port?: number; updater?: Updater; fetchStatus?: FetchStatus; fetchType?: FetchType; readPr?: ReadPr; readCi?: ReadCi; fetchLastComment?: FetchLastComment; fetchLatestComment?: FetchLatestComment; readChangesRequested?: ReadChangesRequested; readTraceDetail?: ReadTraceDetail; readOpenPr?: ReadOpenPr; readVersion?: ReadVersion; log?: Log; openCommand?: OpenCommand; stateDir?: string; tmux?: Tmux; readScreen?: ReadScreen; runFile?: RunFile; runMacTool?: RunTool; heldIntervalMs?: number; takenWaitMs?: number; runAccept?: RunAcceptHelper; runReject?: RunAcceptHelper };
+type StartOptions = { configDir: string; distDir: string; adb: RunAdb; port?: number; updater?: Updater; fetchStatus?: FetchStatus; fetchType?: FetchType; readPr?: ReadPr; readCi?: ReadCi; fetchLastComment?: FetchLastComment; fetchLatestComment?: FetchLatestComment; readChangesRequested?: ReadChangesRequested; readTraceDetail?: ReadTraceDetail; readOpenPr?: ReadOpenPr; readVersion?: ReadVersion; log?: Log; openCommand?: OpenCommand; stateDir?: string; tmux?: Tmux; readScreen?: ReadScreen; runFile?: RunFile; runMacTool?: RunTool; heldIntervalMs?: number; takenWaitMs?: number; runAccept?: RunAcceptHelper; runReject?: RunAcceptHelper; installR1App?: InstallR1App };
 
 const noStatus: FetchStatus = async () => null;
 const noType: FetchType = async () => null;
 const noOpenPr: ReadOpenPr = async () => ({ state: "none" });
 
-export async function startRunner({ configDir, distDir, adb, port, updater, fetchStatus = noStatus, fetchType = noType, readPr, readCi, fetchLastComment, fetchLatestComment, readChangesRequested, readTraceDetail = readGitTraceDetail, readOpenPr = noOpenPr, readVersion = createVersionReader(globalThis.fetch), log = console.warn, openCommand = openLikeFinder((file, args, done) => execFile(file, args, done)), stateDir = DEFAULT_STATE_DIR, tmux = createTmux({ bin: findTmux, exec: (file, args, done) => execFile(file, args, done) }), readScreen = createScreenReader({ bin: findTmux, execSync: (file, args) => execFileSync(file, args, { encoding: "utf8", timeout: SCREEN_READ_TIMEOUT_MS }) }), runFile = runWithoutShell, runMacTool = runTool, heldIntervalMs = HELD_INTERVAL_MS, takenWaitMs = TAKEN_WAIT_MS, runAccept = runAcceptHelper, runReject = runRejectHelper }: StartOptions): Promise<Runner> {
+export async function startRunner({ configDir, distDir, adb, port, updater, fetchStatus = noStatus, fetchType = noType, readPr, readCi, fetchLastComment, fetchLatestComment, readChangesRequested, readTraceDetail = readGitTraceDetail, readOpenPr = noOpenPr, readVersion = createVersionReader(globalThis.fetch), log = console.warn, openCommand = openLikeFinder((file, args, done) => execFile(file, args, done)), stateDir = DEFAULT_STATE_DIR, tmux = createTmux({ bin: findTmux, exec: (file, args, done) => execFile(file, args, done) }), readScreen = createScreenReader({ bin: findTmux, execSync: (file, args) => execFileSync(file, args, { encoding: "utf8", timeout: SCREEN_READ_TIMEOUT_MS }) }), runFile = runWithoutShell, runMacTool = runTool, heldIntervalMs = HELD_INTERVAL_MS, takenWaitMs = TAKEN_WAIT_MS, runAccept = runAcceptHelper, runReject = runRejectHelper, installR1App = createR1AppInstaller({ download: downloadR1App }) }: StartOptions): Promise<Runner> {
   const pairing = openPairingStore(configDir);
   const commit = builtCommit(distDir);
   const listenPort = port ?? loadConfig(configDir).port;
@@ -184,7 +185,7 @@ export async function startRunner({ configDir, distDir, adb, port, updater, fetc
 
   // The R1's panel back to full screen after each load (#200039663), through Jelly's DevTools over the cable.
   const fullScreen = createFullScreenKeeper(createJellyBrowser({ run: adb, port: boundPort, fetchJson: fetchDevtoolsJson, evaluate: evaluateOverDevtools }));
-  const watch = createAdbWatch({ run: adb, port: boundPort, pairing, keepFullScreen: fullScreen.tick });
+  const watch = createAdbWatch({ run: adb, port: boundPort, pairing, keepFullScreen: fullScreen.tick, installR1App });
   let timer: ReturnType<typeof setTimeout> | undefined;
   let updateTimer: ReturnType<typeof setTimeout> | undefined;
   let heldTimer: ReturnType<typeof setTimeout> | undefined;

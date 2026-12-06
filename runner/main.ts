@@ -52,7 +52,7 @@ const readChangesRequested = createChangesRequestedReader(github);
 const ADB_PLACES = ["/opt/homebrew/bin/adb", "/usr/local/bin/adb"];
 // STRIKE_TRIO_MONITOR_ADB lets a Dev try a second runner without it touching the real phone.
 const adbPath = () => process.env.STRIKE_TRIO_MONITOR_ADB ?? ADB_PLACES.find((place) => existsSync(place)) ?? "adb";
-const adb: RunAdb = (args) => adbAt(adbPath())(args);
+const adb: RunAdb = (args, options) => adbAt(adbPath())(args, options);
 
 let stop = async () => process.exit(0);
 // Exiting is the restart: launchd (KeepAlive) starts the runner again, now on the new build.

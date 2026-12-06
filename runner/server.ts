@@ -15,7 +15,8 @@ import type { UpdateStatus } from "./updater.ts";
 export type AdbState = "no-adb" | "none" | "unauthorized" | "device";
 export type PairingState = "waiting" | "sent" | "paired";
 // update is null when the runner was started by hand, not by its LaunchAgent: it then never updates itself.
-export type SetupStatus = { adb: AdbState; pairing: PairingState; commit: string; update: UpdateStatus | null };
+// r1App: why the R1 panel app could not be installed on a plugged-in R1 (#200039770), or null.
+export type SetupStatus = { adb: AdbState; pairing: PairingState; r1App: string | null; commit: string; update: UpdateStatus | null };
 
 export type RunnerServerOptions = {
   distDir: string;

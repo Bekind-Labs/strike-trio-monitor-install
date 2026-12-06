@@ -8,7 +8,8 @@ import type { SetupStatus } from "./server.ts";
 // The phone app's tokens, inlined: colors and sizes have one home (src/design/tokens.test.ts guards this page too).
 const TOKENS_CSS = readFileSync(join(import.meta.dirname, "..", "src", "design", "tokens.css"), "utf8");
 
-export function describeSetupStatus({ adb, pairing }: SetupStatus): string {
+export function describeSetupStatus({ adb, pairing, r1App }: SetupStatus): string {
+  if (adb === "device" && r1App) return `The R1 panel app could not be installed: ${r1App} The runner tries again in a minute.`;
   switch (adb) {
     case "no-adb":
       return "adb is not installed yet — do step 1.";
@@ -98,7 +99,7 @@ export function renderSetupPage(status: SetupStatus): string {
 </head>
 <body>
 <h1>Connect your phone</h1>
-<p id="status" role="status" aria-live="polite">${describeSetupStatus(status)}</p>
+<p id="status" role="status" aria-live="polite">${escapeHtml(describeSetupStatus(status))}</p>
 <h2>One-time steps</h2>
 <ol>
 ${STEPS.map((step) => `  <li>${step}</li>`).join("\n")}
