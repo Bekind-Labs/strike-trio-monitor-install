@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { adbAt, type RunAdb } from "./adb-watch.ts";
 import { configDirOf } from "./config.ts";
 import { createCiReader, createPrChecksReader } from "./github-ci.ts";
+import { createRunsReader } from "./acceptance-runs.ts";
 import { createChangesRequestedReader } from "./github-reviews.ts";
 import { createOpenPrReader, createPrReader, readBotToken, remoteUrlOf } from "./github-pr.ts";
 import { keepAwake } from "./keep-awake.ts";
@@ -49,6 +50,8 @@ const readCi = createCiReader(github);
 const readPrChecks = createPrChecksReader(github);
 // When the PM last declined the open PR — code review feedback (#200039665).
 const readChangesRequested = createChangesRequestedReader(github);
+// An APK project's acceptance build: the merge commit's acceptance.yml runs (#200040239).
+const readRuns = createRunsReader(github);
 
 // Looked up on every call, so installing adb while the runner runs needs no restart.
 const ADB_PLACES = ["/opt/homebrew/bin/adb", "/usr/local/bin/adb"];
@@ -61,7 +64,7 @@ let stop = async () => process.exit(0);
 const updater = managed ? createUpdater({ runnerDir, configDir, run: runIn(runnerDir), restart: () => void stop() }) : undefined;
 
 try {
-  const runner = await startRunner({ configDir, distDir, adb, updater, fetchStatus, fetchType, readPr, readCi, fetchLastComment, fetchLatestComment, readChangesRequested, readOpenPr, readPrChecks });
+  const runner = await startRunner({ configDir, distDir, adb, updater, fetchStatus, fetchType, readPr, readCi, fetchLastComment, fetchLatestComment, readChangesRequested, readOpenPr, readPrChecks, readRuns });
   const setupUrl = `http://localhost:${runner.port}/setup`;
   console.log(`Strike Trio Monitor runner on 127.0.0.1:${runner.port} (settings: ${configDir})`);
   console.log(`Setup: ${setupUrl}`);

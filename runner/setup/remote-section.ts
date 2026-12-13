@@ -2,6 +2,7 @@
 // and — once open — the access rule to paste in the Tailscale admin (text only, the runner calls no API) and a button for
 // a new panel key, whose link is shown once, on the Mac only; an R1 is paired over the cable by itself (#200040229).
 // Under it, every panel with a key of its own, and REMOVE for each; once open, a way to turn it off again (#200040230).
+// Once open, the PIN for remote merge, Accept and Reject, and UNLOCK or RESET on a panel whose three are locked (#200040231).
 import type { RemotePanelView, RemoteStatus } from "../remote-access.ts";
 import { agoOf } from "./dev-row.ts";
 import { answerPage } from "./answer-page.ts";
@@ -43,10 +44,35 @@ function accessRule(ip: string | null, login: string | null): string {
   return escapeHtml(JSON.stringify(rule, null, 2));
 }
 
-function renderOpen({ address, ip, login, panels }: Extract<RemoteStatus, { state: "on" }>): string {
+// The PIN is asked for until it is set, then can be changed; the page never shows it. Four boxes, one masked digit
+// each (pin-boxes.ts moves between them); they have no name, so the form posts only the hidden pin they fill, and its
+// button stays off until all four are filled.
+const pinBox = (n: number) =>
+  `<input class="pin-box" type="password" inputmode="numeric" pattern="[0-9]" maxlength="1" autocomplete="off" aria-label="Digit ${n} of 4">`;
+
+function pinForm(button: string): string {
+  return `<div class="pin-form"><form method="post" action="/setup/remote-pin">
+  <div class="pin-boxes" role="group" aria-label="4-digit PIN">${[1, 2, 3, 4].map(pinBox).join("")}</div>
+  <input type="hidden" name="pin">
+  <button type="submit" class="text-button" disabled>${button}</button>
+</form></div>`;
+}
+
+function renderPin(pinSet: boolean): string {
+  if (pinSet)
+    return `<span class="label"><span class="done">PIN SET</span></span>
+${pinForm("CHANGE PIN")}
+<p class="aside">A panel off the cable that sat untouched for 15 minutes asks for it before merge, Accept or Reject.</p>`;
+  return `<span class="label needs-you">SET A PIN</span>
+<p class="note">Merge, Accept and Reject from a panel off the cable ask for a 4-digit PIN once it has sat untouched for 15 minutes. Until a PIN is set, they do not run from off the cable.</p>
+${pinForm("SET PIN")}`;
+}
+
+function renderOpen({ address, ip, login, panels, pinSet }: Extract<RemoteStatus, { state: "on" }>): string {
   const keys = panels.length;
   return `<span class="label"><span class="done">ON</span> · ${keys} PANEL ${keys === 1 ? "KEY" : "KEYS"}</span>
 <code>${escapeHtml(address)}</code>
+${renderPin(pinSet)}
 <form method="post" action="/setup/remote-key">
   <button type="submit" class="text-button">MAKE A PANEL KEY</button>
   <p class="aside">The panel's link is shown once. Open it on the panel; the key stays there.</p>
@@ -73,14 +99,30 @@ function whereIs(panel: RemotePanelView, onCable: string[]): string {
   return `NOT CONNECTED · LAST SEEN ${agoOf(panel.seenAgo)}`;
 }
 
-const renderRemotePanel = (panel: RemotePanelView, onCable: string[]) => `  <li class="panel"><span class="panel-name">${panel.name === null ? "New panel key" : escapeHtml(panel.name)}</span><span class="label">${whereIs(panel, onCable)}</span>
-  <form method="post" action="/setup/remote-remove"><input type="hidden" name="id" value="${escapeHtml(panel.id)}"><button type="submit" class="text-button">REMOVE</button></form></li>`;
+const idField = (panel: RemotePanelView) => `<input type="hidden" name="id" value="${escapeHtml(panel.id)}">`;
 
-function renderRemotePanels(panels: RemotePanelView[], onCable: string[]): string {
+// UNLOCK on a panel whose three locked as it sat untouched — not while it is on the cable, where they need no PIN —
+// and RESET on one that took five wrong PINs, wherever it is (#200040231). Nothing while no PIN is set.
+const LOCK_LINES = {
+  locked: { said: "ACTIONS LOCKED", why: "It sat untouched for 15 minutes. UNLOCK lets it merge, Accept and Reject until it sits untouched again.", button: "UNLOCK" },
+  blocked: { said: "WRONG PIN 5 TIMES", why: "Merge, Accept and Reject stay off on it until you reset it here.", button: "RESET" },
+};
+
+function renderLock(panel: RemotePanelView, onCable: boolean, pinSet: boolean): string {
+  if (!pinSet || panel.lock === "open" || (panel.lock === "locked" && onCable)) return "";
+  const { said, why, button } = LOCK_LINES[panel.lock];
+  return `<span class="label needs-you">${said}</span><span class="note">${why}</span>
+  <form method="post" action="/setup/remote-unlock">${idField(panel)}<button type="submit" class="text-button">${button}</button></form>`;
+}
+
+const renderRemotePanel = (panel: RemotePanelView, onCable: string[], pinSet: boolean) => `  <li class="panel"><span class="panel-name">${panel.name === null ? "New panel key" : escapeHtml(panel.name)}</span><span class="label">${whereIs(panel, onCable)}</span>${renderLock(panel, panel.serial !== null && onCable.includes(panel.serial), pinSet)}
+  <form method="post" action="/setup/remote-remove">${idField(panel)}<button type="submit" class="text-button">REMOVE</button></form></li>`;
+
+function renderRemotePanels(panels: RemotePanelView[], onCable: string[], pinSet: boolean): string {
   if (panels.length === 0) return `<span class="label">REMOTE PANELS</span>\n<p class="note">No panel has a key of its own yet.</p>`;
   return `<span class="label">REMOTE PANELS</span>
 <ul class="panel-list remote-panels">
-${panels.map((panel) => renderRemotePanel(panel, onCable)).join("\n")}
+${panels.map((panel) => renderRemotePanel(panel, onCable, pinSet)).join("\n")}
 </ul>
 <p class="aside">REMOVE cuts a panel off here at once; then delete it in the Tailscale admin too. The same two steps hand an R1 to another PM, who signs it into their own tailnet from their Mac.</p>`;
 }
@@ -89,7 +131,7 @@ ${panels.map((panel) => renderRemotePanel(panel, onCable)).join("\n")}
 export function renderRemote(status: RemoteStatus | undefined, onCable: string[] = []): string {
   if (!status) return "";
   const access = status.state === "on" ? renderOpen(status) : `${closedLine(status)}\n${TURN_ON}`;
-  const body = `${access}\n${renderRemotePanels(status.panels, onCable)}`;
+  const body = `${access}\n${renderRemotePanels(status.panels, onCable, status.pinSet)}`;
   return `<section class="group row" id="remote">
 <span class="label row-label">REMOTE</span>
 <div class="column remote">

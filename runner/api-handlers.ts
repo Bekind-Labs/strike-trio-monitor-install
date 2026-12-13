@@ -2,7 +2,7 @@
 // is handed to the runner part that does the work, and comes back with an HTTP status that names the refusal.
 // The token and Origin are already checked by the time a press arrives here (request-guards.ts).
 import type http from "node:http";
-import { parseAcceptRequest, parseActionRequest, parseMacKeyRequest, parsePermissionAnswer, parseQuestionAnswer, parseRejectRequest, type ActionError, type ActionResponse } from "../src/monitor/wire.ts";
+import { LOCK_ERROR_STATUS, parseAcceptRequest, parseActionRequest, parseMacKeyRequest, parsePermissionAnswer, parseQuestionAnswer, parseRejectRequest, type ActionError, type ActionResponse } from "../src/monitor/wire.ts";
 import { isJson, parseJson, readBody, sendJson } from "./request-guards.ts";
 import type { RunnerServerOptions } from "./server.ts";
 
@@ -25,6 +25,8 @@ const REFUSAL_STATUS: Record<ActionError, number> = {
   "status-unknown": 503,
   "no-tracker-key": 503,
   unreachable: 500,
+  // The gateway's, never the runner's on the cable (#200040231); here so every refusal has its status.
+  ...LOCK_ERROR_STATUS,
 };
 
 async function handlePress<T>(

@@ -72,6 +72,8 @@ export const STYLE = `<style>${TOKENS_CSS}
     letter-spacing: var(--letter-spacing-label); color: var(--color-ocean);
     text-decoration: underline; text-underline-offset: var(--space-xs);
   }
+  /* Off until it can be pressed — SET PIN and CHANGE PIN until all four digits are in (#200040231). */
+  .setup .text-button:disabled { color: var(--color-text-tertiary); cursor: default; }
   .setup .aside { margin-top: var(--space-s); max-width: var(--setup-aside-width); color: var(--color-text-tertiary); }
   .setup .panel-list { margin: var(--space-xs) 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-m); }
   .setup .panel { display: flex; flex-direction: column; gap: var(--space-xs); }
@@ -157,7 +159,10 @@ export const STYLE = `<style>${TOKENS_CSS}
   .setup details[open] summary .label::before { content: "▾ "; }
   .setup details form { display: flex; align-items: center; gap: var(--space-m); margin: var(--space-l) 0; }
   .setup details label { color: var(--color-text-tertiary); }
-  .setup details input {
+  .setup .pin-form form { display: flex; align-items: center; gap: var(--space-m); margin: var(--space-s) 0; }
+  .setup .pin-boxes { display: flex; gap: var(--space-s); }
+  .setup .pin-form .pin-box { width: var(--button-height); margin: 0; padding: 0; text-align: center; }
+  .setup details input, .setup .pin-form input {
     font: inherit; height: var(--button-height); box-sizing: border-box; padding: 0 var(--space-l); margin-left: var(--space-m);
     border-radius: var(--radius-card); border: var(--border-width-outline) solid var(--color-outline);
     background: transparent; color: var(--color-text-secondary);

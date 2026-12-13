@@ -20,7 +20,7 @@ import { createFullScreenKeeper } from "./r1-full-screen.ts";
 import { createFirstCheck } from "./first-check.ts";
 import { openOnboarding } from "./onboarding.ts";
 import { openPairingStore } from "./pairing-store.ts";
-import { createNextActionReader, type Log } from "./next-actions.ts";
+import { createNextActionReader, isMerge, type Log } from "./next-actions.ts";
 import { createRunnerServer } from "./server.ts";
 import { createRemoteAccess } from "./remote-access.ts";
 import { runTailscale, type RunTailscale } from "./tailscale.ts";
@@ -39,7 +39,7 @@ import { createReadyAt, readyStopped } from "./ready-time.ts";
 import { createPanelTimes } from "./panel-times.ts";
 import { createStageBook, currentStory, readTracks, type Where } from "./tracks.ts";
 import { createPreviewWait, createVersionReader, type ReadVersion } from "./preview-wait.ts";
-import { createAcceptanceWait } from "./acceptance-wait.ts";
+import { createAcceptanceWait, type ReadRuns } from "./acceptance-wait.ts";
 import { createAcceptanceOpens } from "./acceptance-opens.ts";
 import { TAKEN_WAIT_MS } from "../src/monitor/wire.ts";
 import { createPanelAccept } from "./panel-accept.ts";
@@ -87,7 +87,8 @@ function builtCommit(distDir: string): string {
 // tests swap it for a fake. readOpenPr gives readPr's answer with the PR number, for the PM session's events
 // file (#200039419); without readOpenPr no PR event is written. readPrChecks gives that PR's CI for it (#200040063).
 // readVersion asks a Dev's preview (#200039304) or a project's acceptance (#200039305) which commit it serves;
-// tests swap it for a fake.
+// tests swap it for a fake. readRuns reads an APK project's acceptance build instead, when its acceptance is a GitHub
+// release page (#200040239); without it such an acceptance stays on deploy until the timeout.
 // log takes why a next action file was not shown (#200039288).
 // openCommand opens a command a button press runs (#200039291): `open <path>` by default; the e2e runs it with bash.
 // stateDir is where the session-state hook writes (#200039297); tests give a temporary one.
@@ -99,13 +100,13 @@ function builtCommit(distDir: string): string {
 // runTailscale asks Tailscale whether remote access may open and serves the gateway (#200040228); tests give a fake.
 // gatewayPort is where remote panels come in: 8790 by default, 0 in tests.
 // heldIntervalMs is how often a held sentence checks its Dev; tests shorten it.
-type StartOptions = { configDir: string; distDir: string; adb: RunAdb; port?: number; updater?: Updater; readUnpushed?: ReadUnpushed; fetchStatus?: FetchStatus; fetchType?: FetchType; readPr?: ReadPr; readCi?: ReadCi; fetchLastComment?: FetchLastComment; fetchLatestComment?: FetchLatestComment; readChangesRequested?: ReadChangesRequested; readTraceDetail?: ReadTraceDetail; readOpenPr?: ReadOpenPr; readPrChecks?: ReadPrChecks; readVersion?: ReadVersion; log?: Log; openCommand?: OpenCommand; stateDir?: string; tmux?: Tmux; readScreen?: ReadScreen; runFile?: RunFile; runMacTool?: RunTool; heldIntervalMs?: number; takenWaitMs?: number; runAccept?: RunAcceptHelper; runReject?: RunAcceptHelper; installR1App?: InstallR1App; runTailscale?: RunTailscale; gatewayPort?: number ; setUpTailscale?: SetUpTailscale; projectsRoot?: string };
+type StartOptions = { configDir: string; distDir: string; adb: RunAdb; port?: number; updater?: Updater; readUnpushed?: ReadUnpushed; fetchStatus?: FetchStatus; fetchType?: FetchType; readPr?: ReadPr; readCi?: ReadCi; fetchLastComment?: FetchLastComment; fetchLatestComment?: FetchLatestComment; readChangesRequested?: ReadChangesRequested; readTraceDetail?: ReadTraceDetail; readOpenPr?: ReadOpenPr; readPrChecks?: ReadPrChecks; readVersion?: ReadVersion; readRuns?: ReadRuns; log?: Log; openCommand?: OpenCommand; stateDir?: string; tmux?: Tmux; readScreen?: ReadScreen; runFile?: RunFile; runMacTool?: RunTool; heldIntervalMs?: number; takenWaitMs?: number; runAccept?: RunAcceptHelper; runReject?: RunAcceptHelper; installR1App?: InstallR1App; runTailscale?: RunTailscale; gatewayPort?: number ; setUpTailscale?: SetUpTailscale; projectsRoot?: string };
 
 const noStatus: FetchStatus = async () => null;
 const noType: FetchType = async () => null;
 const noOpenPr: ReadOpenPr = async () => ({ state: "none" });
 
-export async function startRunner({ configDir, distDir, adb, port, updater, readUnpushed = createReadUnpushed(), fetchStatus = noStatus, fetchType = noType, readPr, readCi, fetchLastComment, fetchLatestComment, readChangesRequested, readTraceDetail = readGitTraceDetail, readOpenPr = noOpenPr, readPrChecks, readVersion = createVersionReader(globalThis.fetch), log = console.warn, openCommand = openLikeFinder((file, args, done) => execFile(file, args, done)), stateDir = DEFAULT_STATE_DIR, tmux = createTmux({ bin: findTmux, exec: (file, args, done) => execFile(file, args, done) }), readScreen = createScreenReader({ bin: findTmux, execSync: (file, args) => execFileSync(file, args, { encoding: "utf8", timeout: SCREEN_READ_TIMEOUT_MS }) }), runFile = runWithoutShell, runMacTool = runTool, heldIntervalMs = HELD_INTERVAL_MS, takenWaitMs = TAKEN_WAIT_MS, runAccept = runAcceptHelper, runReject = runRejectHelper, installR1App = createR1AppInstaller({ download: downloadR1App }), runTailscale: tailscale = runTailscale, gatewayPort, setUpTailscale = createTailscaleSetup({ download: downloadTailscale }), projectsRoot = DEFAULT_PROJECTS_ROOT }: StartOptions): Promise<Runner> {
+export async function startRunner({ configDir, distDir, adb, port, updater, readUnpushed = createReadUnpushed(), fetchStatus = noStatus, fetchType = noType, readPr, readCi, fetchLastComment, fetchLatestComment, readChangesRequested, readTraceDetail = readGitTraceDetail, readOpenPr = noOpenPr, readPrChecks, readVersion = createVersionReader(globalThis.fetch), readRuns, log = console.warn, openCommand = openLikeFinder((file, args, done) => execFile(file, args, done)), stateDir = DEFAULT_STATE_DIR, tmux = createTmux({ bin: findTmux, exec: (file, args, done) => execFile(file, args, done) }), readScreen = createScreenReader({ bin: findTmux, execSync: (file, args) => execFileSync(file, args, { encoding: "utf8", timeout: SCREEN_READ_TIMEOUT_MS }) }), runFile = runWithoutShell, runMacTool = runTool, heldIntervalMs = HELD_INTERVAL_MS, takenWaitMs = TAKEN_WAIT_MS, runAccept = runAcceptHelper, runReject = runRejectHelper, installR1App = createR1AppInstaller({ download: downloadR1App }), runTailscale: tailscale = runTailscale, gatewayPort, setUpTailscale = createTailscaleSetup({ download: downloadTailscale }), projectsRoot = DEFAULT_PROJECTS_ROOT }: StartOptions): Promise<Runner> {
   const pairing = openPairingStore(configDir);
   // The first pairing (#200039964), then the first-time check (#200039758), end the one-time steps for good; a Mac
   // paired before this record counts as done.
@@ -118,7 +119,7 @@ export async function startRunner({ configDir, distDir, adb, port, updater, read
     const project = loadProjects(configDir).find((p) => p.repo === repo);
     return project ? timeOf(project.product, dev) : null;
   };
-  const stages = createStageBook({ fetchStatus, fetchType, readTrace: readTraceDetail, readUnpushed, readPr, readCi, fetchLastComment, readChangesRequested, readyAt: createReadyAt(byProject(panelTimes.readyPressedAt)), readyStopped, prItSentAt: byProject(panelTimes.prItSentAt), fetchLatestComment, readCommitAt, previewWait: createPreviewWait({ readVersion, now: Date.now }), acceptanceWait: createAcceptanceWait({ readVersion, contains: containsCommit, now: Date.now }), now: Date.now });
+  const stages = createStageBook({ fetchStatus, fetchType, readTrace: readTraceDetail, readUnpushed, readPr, readCi, fetchLastComment, readChangesRequested, readyAt: createReadyAt(byProject(panelTimes.readyPressedAt)), readyStopped, prItSentAt: byProject(panelTimes.prItSentAt), fetchLatestComment, readCommitAt, previewWait: createPreviewWait({ readVersion, now: Date.now }), acceptanceWait: createAcceptanceWait({ readVersion, contains: containsCommit, readRuns, now: Date.now }), now: Date.now });
   // "PR해" carries the commit the Dev pushed for its current story (#200039563), from the same trace as its card.
   const pushedSha = (repo: string, dev: string) => {
     const story = currentStory(repo, dev);
@@ -244,7 +245,7 @@ export async function startRunner({ configDir, distDir, adb, port, updater, read
     openEveryday: firstCheck.openEveryday,
     turnOnRemote: () => remote.turnOn(),
     mintPanelKey: () => remote.mint(),
-    remotePanels: { turnOff: () => remote.turnOff(), remove: (id) => remote.remove(id) },
+    remotePanels: { turnOff: () => remote.turnOff(), remove: (id) => remote.remove(id), setPin: (pin) => remote.setPin(pin), unlock: (id) => remote.unlock(id) },
     knowsPanelKey: (key) => remote.knowsKey(key),
   });
   await new Promise<void>((resolve, reject) => {
@@ -253,7 +254,9 @@ export async function startRunner({ configDir, distDir, adb, port, updater, read
   });
   const boundPort = (server.address() as AddressInfo).port;
   // Remote panels (#200040228): a gateway in front of this server, open only when turned on and Tailscale allows it.
-  const remote = createRemoteAccess({ configDir, distDir, runnerPort: boundPort, token: pairing.token, run: tailscale, ...(gatewayPort === undefined ? {} : { gatewayPort }) });
+  // A merge is told by the next action pending now under that id, read fresh as run-action.ts reads it (#200040231).
+  const isPendingMerge = (id: string) => nextActions.read(loadProjects(configDir)).some((action) => action.id === id && isMerge(action));
+  const remote = createRemoteAccess({ configDir, distDir, runnerPort: boundPort, token: pairing.token, run: tailscale, isMerge: isPendingMerge, ...(gatewayPort === undefined ? {} : { gatewayPort }) });
   await remote.start();
 
   // The R1's panel back to full screen after each load (#200039663), through Jelly's DevTools over the cable.

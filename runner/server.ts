@@ -83,7 +83,8 @@ export type RunnerServerOptions = {
   // A new panel key's link, shown once, or null while remote access is not open (#200040228).
   mintPanelKey: () => string | null;
   // Turns remote access off, and removes one remote panel's key by its id (remote-access.ts, #200040230).
-  remotePanels: Pick<RemoteAccess, "turnOff" | "remove">;
+  // setPin and unlock: the PIN for remote merge, Accept and Reject, and UNLOCK / RESET on a panel's line (#200040231).
+  remotePanels: Pick<RemoteAccess, "turnOff" | "remove" | "setPin" | "unlock">;
   // A panel's own key, which an R1 paired for remote use brings on the cable too, in place of the token (#200040229).
   knowsPanelKey?: (key: string) => boolean;
 };
@@ -196,6 +197,18 @@ export function createRunnerServer(options: RunnerServerOptions): http.Server {
     if (pathname === "/setup/remote-remove" && req.method === "POST") {
       const removed = options.remotePanels.remove(new URLSearchParams((await readBody(req)) ?? "").get("id") ?? "");
       if (removed !== null) return send(res, 200, renderPanelRemoved(removed.name), CONTENT_TYPES[".html"]);
+      res.writeHead(303, { location: "/setup#remote" });
+      return res.end();
+    }
+    // The PIN (#200040231): only four digits are taken; the page never shows it again.
+    if (pathname === "/setup/remote-pin" && req.method === "POST") {
+      if (!options.remotePanels.setPin(new URLSearchParams((await readBody(req)) ?? "").get("pin") ?? "")) return send(res, 400, "The PIN is four digits: 0–9 only.");
+      res.writeHead(303, { location: "/setup#remote" });
+      return res.end();
+    }
+    // UNLOCK and RESET on a remote panel's line: until it sits untouched again.
+    if (pathname === "/setup/remote-unlock" && req.method === "POST") {
+      if (!options.remotePanels.unlock(new URLSearchParams((await readBody(req)) ?? "").get("id") ?? "")) return send(res, 400, "No remote panel has that id.");
       res.writeHead(303, { location: "/setup#remote" });
       return res.end();
     }

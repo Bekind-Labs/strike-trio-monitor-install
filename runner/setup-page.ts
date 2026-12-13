@@ -8,6 +8,7 @@
 // Each section lives in its own file under setup/, so a story changes only its own section.
 import type { SetupStatus } from "./server.ts";
 import { renderEveryday } from "./setup/everyday.ts";
+import { PIN_BOXES } from "./setup/pin-boxes.ts";
 import { LIVE_STATUS } from "./setup/status-line.ts";
 import { renderSteps } from "./setup/steps.ts";
 import { STYLE } from "./setup/style.ts";
@@ -18,13 +19,15 @@ export { describeSetupStatus } from "./setup/status-line.ts";
 // with no poll of /setup/status and forms that send nothing, since no runner is behind it.
 export type SetupPageOptions = { demo?: boolean };
 
-// A demo page stays as it is when a button is pressed.
+// A demo page stays as it is when a button is pressed. The PIN boxes work on both, so the preview shows them as they work.
 const SEND_NOTHING = `document.addEventListener("submit", (event) => event.preventDefault());`;
 const DEMO_MARK = `<span class="demo-mark">DEMO DATA</span>\n`;
 
 export function renderSetupPage(status: SetupStatus, { demo = false }: SetupPageOptions = {}): string {
   // The first-time check (#200039758) shows until it is over, though the panel is paired by then.
   const everyday = !status.check && (status.onboarded === true || status.pairing === "paired");
+  // The PIN boxes are drawn only under REMOTE once it is on (setup/remote-section.ts), so only that page carries their script.
+  const pinBoxes = everyday && status.remote?.state === "on";
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -35,7 +38,7 @@ ${STYLE}
 </head>
 <body class="setup ${everyday ? "everyday" : "first-time"}">
 ${demo ? DEMO_MARK : ""}${everyday ? renderEveryday(status) : renderSteps(status)}
-<script>${demo ? SEND_NOTHING : LIVE_STATUS}</script>
+<script>${demo ? SEND_NOTHING : LIVE_STATUS}${pinBoxes ? `\n${PIN_BOXES}` : ""}</script>
 </body>
 </html>`;
 }

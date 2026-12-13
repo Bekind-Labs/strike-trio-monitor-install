@@ -159,6 +159,8 @@ function ranOutcome(action: NextAction, ranText: string | null): RanOutcome {
   }
 }
 
+// A merge: approve-and-merge of the action's own Dev, which the PIN lock guards from a remote panel (#200040231).
+export const isMerge = (action: NextAction): boolean => action.kind === "command" && action.command === `approve-and-merge-${action.dev}.command`;
 export const isDecline = (action: NextAction): boolean => action.kind === "command" && action.command === `decline-${action.dev}.command`;
 
 // A decline carries the body it would submit (#200039292), read fresh on every poll; none when there is no body.

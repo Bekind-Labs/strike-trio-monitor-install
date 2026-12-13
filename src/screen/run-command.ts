@@ -124,6 +124,12 @@ const REFUSAL_TEXT: Record<Exclude<ActionError, "not-at-prompt" | "not-taken">, 
   "not-opened": "Open acceptance first.",
   "status-unknown": "Could not read the story's status. Try again.",
   "no-tracker-key": "No Tracker Boot key on the Mac.",
+  // A remote panel's merge, Accept or Reject, refused by its PIN lock (#200040231). Until the panel takes the PIN
+  // (#200040242), a locked panel is unlocked on the Mac.
+  locked: "Locked off the cable. Unlock this panel on the Mac's setup page.",
+  "wrong-pin": "Wrong PIN.",
+  "pin-blocked": "Wrong PIN 5 times. Reset this panel on the Mac's setup page.",
+  "no-pin": "Set a PIN on the Mac's setup page first.",
 };
 
 // A ready the Mac could not open says the start failed (#200039685).

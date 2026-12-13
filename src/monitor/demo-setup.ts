@@ -70,8 +70,24 @@ const R1_SIGN_IN: SetupStatus = {
   panels: EVERYDAY.panels?.map((panel) => (panel.r1 ? { ...panel, tailnet: { state: "signed-out" } } : panel)),
 };
 
+// Remote access on, as the REMOTE section draws it (#200040231): an invented tailnet address and login only.
+const REMOTE_ON = { state: "on", address: "https://demo-mac.tail0000.ts.net", ip: "100.64.0.1", login: "pm@example.com" } as const;
+const remotePanel = (id: string, name: string, seenMinutes: number, remote: boolean, lock: "open" | "locked" | "blocked") =>
+  ({ id, serial: null, name, tailnetName: `${name.toLowerCase().replace(/\W+/g, "-")}.tail0000.ts.net`, seenAgo: seenMinutes * MINUTE, remote, lock });
+
+// Remote access on with no PIN set yet: SET A PIN (#200040231).
+const REMOTE_PIN: SetupStatus = { ...EVERYDAY, remote: { ...REMOTE_ON, pinSet: false, panels: [remotePanel("0123456789abcdef", "Rabbit R1 · desk", 0, true, "open")] } };
+
+// The PIN set, one R1 off the cable locked after sitting untouched, one blocked after five wrong PINs (#200040231).
+const REMOTE_LOCKED: SetupStatus = {
+  ...EVERYDAY,
+  remote: { ...REMOTE_ON, pinSet: true, panels: [remotePanel("0123456789abcdef", "Rabbit R1 · desk", 0.4, true, "locked"), remotePanel("fedcba9876543210", "Rabbit R1 · bag", 40, false, "blocked")] },
+};
+
 export const DEMO_SETUP_PAGES: DemoSetupPage[] = [
   { path: "setup", status: EVERYDAY },
   { path: "setup/notices", status: NOTICES },
   { path: "setup/r1-sign-in", status: R1_SIGN_IN },
+  { path: "setup/remote-pin", status: REMOTE_PIN },
+  { path: "setup/remote-locked", status: REMOTE_LOCKED },
 ];

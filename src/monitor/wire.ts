@@ -69,6 +69,19 @@ export const TAKEN_WAIT_MS = 10_000;
 const TAKEN_ANSWER_MARGIN_MS = 3_000;
 export const takenAnswerWithinMs = TAKEN_WAIT_MS + TAKEN_ANSWER_MARGIN_MS;
 
+// The PIN lock on a remote panel's merge, Accept and Reject (#200040231). A remote panel sends the four-digit PIN as
+// "pin" in the body of the press itself — POST /api/actions (a merge), /api/accept or /api/reject — when the runner
+// said it is locked; the runner judges it and takes it off before the press goes on. Only through the tailnet: on the
+// cable the runner refuses a body with it, as any other field it does not know.
+// POST /api/touch with { v: 1 } is the panel's report of touch or wheel input: it keeps an unlocked panel unlocked.
+//   locked: nobody touched the panel for 15 minutes — send the PIN with the press, or unlock it on the Mac.
+//   wrong-pin: the PIN was not the one set on the Mac.  pin-blocked: five wrong PINs in a row — reset it on the Mac.
+//   no-pin: no PIN is set on the Mac yet, so none of the three runs from a remote panel.
+export const PIN_FIELD = "pin";
+export const TOUCH_PATH = "/api/touch";
+export type LockError = "locked" | "wrong-pin" | "pin-blocked" | "no-pin";
+export const LOCK_ERROR_STATUS: Record<LockError, number> = { locked: 423, "pin-blocked": 423, "wrong-pin": 403, "no-pin": 403 };
+
 // held: a sentence the Mac holds until its Dev is at the input prompt (#200039724) — the press is done, it is not sent yet.
 export type ActionResponse = { ok: true; held?: true } | { ok: false; error: ActionError };
 
@@ -96,6 +109,7 @@ export type ActionError =
   | "not-opened"
   | "status-unknown"
   | "no-tracker-key"
+  | LockError
   | "unreachable";
 
 const MAX_ID = 200;
