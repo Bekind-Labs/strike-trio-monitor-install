@@ -1,7 +1,8 @@
 // Reads the next actions the registered projects' PM sessions set (#200039288, #200039294).
 // Input is Strike Trio's next-action file format v1:
 //   <repo>/.strike-trio/next/<dev>.json — written by commands/lib/next-action.mjs (the format's definition)
-//   <repo>/.strike-trio/ran/<dev>.json  — written by ready / approve-and-merge / decline when they run
+//   <repo>/.strike-trio/ran/<dev>.json  — written by ready / approve-and-merge / pr as they start (decline once it
+//                                          submitted); version 2 with "failed": true once the run ended in ❌ (#200040238)
 // The runner only reads these folders, never writes them. Anything it does not understand shows no button
 // and is logged once (the phone asks every 2 s; the log would drown otherwise). runner/next-actions.test.ts
 // feeds this reader what next-action.mjs actually writes, so the two cannot drift apart unnoticed.
@@ -16,7 +17,8 @@ export type Log = (message: string) => void;
 
 const FORMAT_VERSION = 1;
 // The commands a next action may name; run-action.ts checks the same list again before opening one.
-export const COMMANDS = ["ready", "approve-and-merge", "decline"];
+// pr: the PR button (Strike Trio 2.2.0) — pr-<dev>.command opens the Dev's PR as the bot, in place of "PR해".
+export const COMMANDS = ["ready", "pr", "approve-and-merge", "decline"];
 // The three fixed sentences to a Dev, Korean and English (next-action.mjs SAY_PATTERNS).
 const SAY_PATTERNS = [
   /^PR해$/,
@@ -40,8 +42,15 @@ const INPUT_BOX_COMMAND = /^\s*[!/#]/;
 export const isOneLineReply = (text: unknown): text is string =>
   typeof text === "string" && text.trim().length > 0 && !CONTROL.test(text) && !INPUT_BOX_COMMAND.test(text);
 
-// "PR해" in either language: the one sentence that waits for the Dev's preview (#200039563).
-const PR_IT = ["PR해", "PR it"];
+// "PR해" in either language: the sentence that waited for the Dev's preview (#200039563) — still sent for a project
+// whose Strike Trio is older than 2.2.0.
+export const PR_IT = ["PR해", "PR it"];
+
+// The PR action, the one that waits for the Dev's preview: the PR button, or "PR해" on a project not upgraded yet.
+// Checked on the file as read, before it is an action, and on the action.
+type PrFields = { kind?: unknown; dev?: unknown; command?: unknown; say?: unknown };
+export const isPrAction = ({ kind, dev, command, say }: PrFields): boolean =>
+  (kind === "command" && command === `pr-${String(dev)}.command`) || (kind === "say" && PR_IT.includes(say as string));
 // A page on the Dev's own preview, as next-action.mjs isPreviewPage writes it: a path, query or hash, never an address.
 const isPreviewPage = (page: unknown): page is string => typeof page === "string" && /^[/?#][^\s\\]*$/.test(page) && !page.startsWith("//");
 
@@ -102,16 +111,16 @@ function kindPart(file: Record<string, unknown>, dev: string): NextActionKind {
 // The page the PM session gave, or none; anything else refuses the whole action.
 function pageOf(file: Record<string, unknown>): string | null {
   if (file.page === undefined) return null;
-  if (file.kind !== "say" || !isPreviewPage(file.page)) throw new Refused(`page ${JSON.stringify(file.page)} is not a path on the Dev's preview`);
+  if (!isPrAction(file) || !isPreviewPage(file.page)) throw new Refused(`page ${JSON.stringify(file.page)} is not a path on the Dev's preview, on the PR action`);
   return file.page;
 }
 
-// Whether "PR해" waits for the Dev's preview. The PM session marks a story with nothing to see on screen as
-// "preview": "none" (#200039652) — only on "PR해", as next-action.mjs writes it; anything else refuses the action.
+// Whether the PR action waits for the Dev's preview. The PM session marks a story with nothing to see on screen as
+// "preview": "none" (#200039652) — only on the PR action, as next-action.mjs writes it; anything else refuses it.
 function wantsPreview(file: Record<string, unknown>): boolean {
   if (file.preview === undefined) return true;
-  if (file.preview !== "none" || file.kind !== "say" || !PR_IT.includes(file.say as string) || file.page !== undefined) {
-    throw new Refused(`preview ${JSON.stringify(file.preview)} fits only "PR해", as "none", without a page`);
+  if (file.preview !== "none" || !isPrAction(file) || file.page !== undefined) {
+    throw new Refused(`preview ${JSON.stringify(file.preview)} fits only the PR action, as "none", without a page`);
   }
   return false;
 }
@@ -119,7 +128,7 @@ function wantsPreview(file: Record<string, unknown>): boolean {
 // What to check on the Mac, or none; only with "preview": "none", as next-action.mjs writes it — anything else refuses.
 function checkOf(file: Record<string, unknown>): string | null {
   if (file.check === undefined) return null;
-  if (file.preview !== "none" || !isCheckLine(file.check)) throw new Refused(`check ${JSON.stringify(file.check)} fits only "PR해" with "preview": "none", as one line of at most ${CHECK_MAX} characters`);
+  if (file.preview !== "none" || !isCheckLine(file.check)) throw new Refused(`check ${JSON.stringify(file.check)} fits only the PR action with "preview": "none", as one line of at most ${CHECK_MAX} characters`);
   return file.check;
 }
 
@@ -134,15 +143,19 @@ function toNextAction(file: Record<string, unknown>, product: string, dev: strin
   return { id: file.id, product, dev, story: file.story, pr: file.pr, text: file.text, createdAt, ...kindPart(file, dev) };
 }
 
-// A command action is done once that command ran after the action was set. A ran file we cannot read
-// counts as not run: the button stays rather than vanish on a guess.
-function alreadyRan(action: NextAction, ranText: string | null): boolean {
-  if (action.kind !== "command" || ranText === null) return false;
+// What the command's last run says about a command action: none since the action was set, done, or failed. The ran
+// file is rewritten by each run of a Dev's commands, so it holds the latest. A run that ended in ❌ marks it
+// "failed": true (format version 2, #200040238; version 1 files have no such field and stay done): the action is not
+// done and its button comes back. A ran file we cannot read counts as not run: the button stays rather than vanish on a guess.
+type RanOutcome = "none" | "done" | "failed";
+function ranOutcome(action: NextAction, ranText: string | null): RanOutcome {
+  if (action.kind !== "command" || ranText === null) return "none";
   try {
     const ran = JSON.parse(ranText) as Record<string, unknown>;
-    return ran.command === action.command && typeof ran.at === "string" && Date.parse(ran.at) > action.createdAt;
+    if (ran.command !== action.command || typeof ran.at !== "string" || !(Date.parse(ran.at) > action.createdAt)) return "none";
+    return ran.failed === true ? "failed" : "done";
   } catch {
-    return false;
+    return "none";
   }
 }
 
@@ -158,8 +171,9 @@ function withReview(action: NextAction & { kind: "command" }, repo: string): Nex
 // Every pending action across projects and Devs, oldest first (#200039294): the phone shows one at a time
 // and none is lost when two PM sessions set actions at the same time.
 // pending() also says which registered project each action came from — the run path needs the repo
-// (#200039291); the phone only gets read().
-export type Pending = { action: NextAction; project: Project };
+// (#200039291); the phone only gets read(). failedRun: its command already ran from here and ended in ❌, so the run
+// log's "already ran" no longer holds (#200040238).
+export type Pending = { action: NextAction; project: Project; failedRun?: true };
 // The commit a Dev pushed for its current story, or null when the Mac cannot tell (#200039563).
 export type PushedSha = (repo: string, dev: string) => string | null;
 
@@ -186,11 +200,14 @@ export type NoteMacSide = (product: string, dev: string, story: number, check: s
 // Told of the page each story's "PR해" opens its preview on, or null for the front page (#200039691), on every read.
 export type NoteStoryPage = (product: string, dev: string, story: number, page: string | null) => void;
 
-export function createNextActionReader({ log, pushedSha = noPush, macSide = () => {}, storyPage = () => {} }: { log: Log; pushedSha?: PushedSha; macSide?: NoteMacSide; storyPage?: NoteStoryPage }): { read(projects: Project[]): NextAction[]; pending(projects: Project[]): Pending[] } {
+export function createNextActionReader({ log, pushedSha = noPush, macSide = () => {}, storyPage = () => {} }: { log: Log; pushedSha?: PushedSha; macSide?: NoteMacSide; storyPage?: NoteStoryPage }): { read(projects: Project[]): NextAction[]; pending(projects: Project[]): Pending[]; set(projects: Project[]): NextAction[] } {
   // Per file, the content last refused: logged when it first appears, not on every poll.
   const refusedContent = new Map<string, string>();
 
-  function readOne(project: Project, dev: string): NextAction | null {
+  const ranOf = (project: Project, dev: string, action: NextAction) => ranOutcome(action, readText(join(project.repo, ".strike-trio", "ran", `${dev}.json`)));
+
+  // keepRan: a command that already ran is still what the PM session set (#200039978).
+  function readOne(project: Project, dev: string, keepRan = false): NextAction | null {
     const { repo, product } = project;
     const path = join(repo, ".strike-trio", "next", `${dev}.json`);
     const text = readText(path);
@@ -203,9 +220,9 @@ export function createNextActionReader({ log, pushedSha = noPush, macSide = () =
       const check = checkOf(file);
       refusedContent.delete(path);
       if (!previewWanted && action.story !== null) macSide(product, dev, action.story, check);
-      if (alreadyRan(action, readText(join(repo, ".strike-trio", "ran", `${dev}.json`)))) return null;
+      if (!keepRan && ranOf(project, dev, action) === "done") return null;
       if (action.kind === "command" && isDecline(action)) return withReview(action, repo);
-      if (action.kind !== "say" || !PR_IT.includes(action.say) || !previewWanted) return action;
+      if (!isPrAction(action) || !previewWanted) return action;
       if (action.story !== null) storyPage(product, dev, action.story, page);
       const preview = previewOf(project, dev, page, pushedSha);
       return preview ? { ...action, preview } : action;
@@ -219,10 +236,19 @@ export function createNextActionReader({ log, pushedSha = noPush, macSide = () =
 
   function pending(projects: Project[]): Pending[] {
     return projects
-      .flatMap((project) => project.devs.map((dev) => ({ action: readOne(project, dev), project })))
-      .filter((found): found is Pending => found.action !== null)
+      .flatMap((project) =>
+        project.devs.flatMap((dev): Pending[] => {
+          const action = readOne(project, dev);
+          if (action === null) return [];
+          return [ranOf(project, dev, action) === "failed" ? { action, project, failedRun: true } : { action, project }];
+        }),
+      )
       .sort((a, b) => a.action.createdAt - b.action.createdAt);
   }
 
-  return { pending, read: (projects) => pending(projects).map(({ action }) => action) };
+  // Every action the PM session set, whether or not it already ran: what moved a Dev on from its stop (#200039978).
+  const set = (projects: Project[]) =>
+    projects.flatMap((project) => project.devs.map((dev) => readOne(project, dev, true))).filter((action): action is NextAction => action !== null);
+
+  return { pending, set, read: (projects) => pending(projects).map(({ action }) => action) };
 }

@@ -160,3 +160,23 @@ export function readAnsweredAtMac(projects: Project[], stateDir: string = DEFAUL
     .flatMap(({ product, repo, devs }) => devs.map((dev) => answeredOf(stateDir, product, repo, dev)))
     .filter((answered): answered is AnsweredAtMac => answered !== null);
 }
+
+// Each Dev's last question, from .ask.json — kept there until the Dev's next question or permission prompt, so it
+// is still there once the question was answered (#200040059). When it was asked comes from its id ("<at>-…",
+// session-state.sh). Only the option labels are kept: the runner settles the PM session's pick by them.
+export type LastQuestion = { product: string; dev: string; id: string; since: number; labels: string[] };
+export const optionLabels = (questions: StopQuestion[] = []) => questions.flatMap((q) => q.options.map((o) => o.label));
+
+function lastQuestionOf(stateDir: string, product: string, repo: string, dev: string): LastQuestion | null {
+  const ask = readJson(join(stateDir, `${sessionName(repo, dev)}.ask.json`));
+  const at = isText(ask?.id) ? /^(\d+)-/.exec(ask.id)?.[1] : undefined;
+  const kept = ask?.input && typeof ask.input === "object" ? questionsOf(ask.input as Record<string, unknown>) : null;
+  if (!ask || !at || !kept) return null;
+  return { product, dev, id: ask.id as string, since: Number(at) * 1000, labels: optionLabels(kept.questions) };
+}
+
+export function readLastQuestions(projects: Project[], stateDir: string = DEFAULT_STATE_DIR): LastQuestion[] {
+  return projects
+    .flatMap(({ product, repo, devs }) => devs.map((dev) => lastQuestionOf(stateDir, product, repo, dev)))
+    .filter((question): question is LastQuestion => question !== null);
+}

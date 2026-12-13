@@ -13,12 +13,15 @@
 //   - 상태의 id가 바뀌면(터미널에서 Yes) 아무것도 출력하지 않고 끝난다. 터미널에서 No·Esc면 SIGTERM이 온다 —
 //     그 뒤엔 hook 이벤트가 없어 상태를 answered로 바꾼다(idle 아님: 다음 실제 이벤트 전까지 문장을 보내지 않는다).
 //   - 시간이 다 되면 아무것도 출력하지 않고 끝난다: hook만 끝나고 터미널의 창은 그대로 남는다.
+// 패널이 이 프로젝트를 켜 두지 않았으면(panel-registered.mjs가 on이 아니면, #200040236) 기다리지 않고 바로 끝난다 —
+// 패널 없는 프로젝트처럼 터미널의 창만 남는다. 프로젝트는 이 파일이 있는 곳(<프로젝트>/commands/lib)으로 정한다.
 // "항상 허용"은 없다 — hook이 돌려줄 수 있는 답은 allow/deny뿐이다.
 // 상태 hook과 같은 안전 규칙: 네트워크 없음, 결정 말고는 출력 없음, 항상 exit 0.
 import { readFileSync, rmSync, writeFileSync, renameSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { panelRegistration } from './panel-registered.mjs'
 
 // hook timeout(install-session-hooks.mjs, 1800초)보다 먼저 스스로 끝난다 — 강제로 끊기지 않게.
 export const WAIT_SECONDS = 29 * 60
@@ -117,7 +120,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const [session, id] = process.argv.slice(2)
   const dir = process.env.STRIKE_STATE_DIR || path.join(homedir(), 'Library', 'Application Support', 'strike-trio', 'session-state')
   try {
-    const decision = session && id ? await wait(dir, session, id) : null
+    const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
+    const decision = session && id && panelRegistration(project) === 'on' ? await wait(dir, session, id) : null
     if (decision) process.stdout.write(hookOutput(decision))
   } catch {
     // 기다리지 못하면 터미널의 창으로 답한다.

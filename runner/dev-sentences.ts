@@ -24,6 +24,24 @@ export type Record = (at: { dev: string; id: string }, what: { say: string }, pr
 
 export type Sentence = NextAction & ({ kind: "say" } | { kind: "answer" });
 
+// The monitor's connection check (#200039963), sent from the setup page's SEND A TEST: harmless mid-work, it asks for
+// no action. Its reply is not a stop (commands/lib/asked-stop.mjs isCheckReply). It goes in the language of the last
+// real sentence sent to that Dev — PM approved both wordings 2026-12-08.
+export const CHECK_SENTENCES = { ko: "모니터 연결 확인 — 할 일 없음. 확인이라고만 답해줘", en: "Monitor connection check — nothing to do. Just reply ok" };
+const CHECKS: string[] = Object.values(CHECK_SENTENCES);
+const isCheckSentence = (text: unknown) => typeof text === "string" && CHECKS.includes(text);
+// Korean if what was typed last has Hangul in it — the Korean check does too, so a test keeps the language.
+const checkAfter = (say: string) => (/[가-힣]/.test(say) ? CHECK_SENTENCES.ko : CHECK_SENTENCES.en);
+
+// Whether the last sentence typed into a Dev's session got in (#200039963): reached (the session took it) or not-taken
+// (the keys went in, no prompt followed). testNotSent: SEND A TEST found the Dev away from its prompt and sent nothing.
+// In memory only: after a restart a Dev has none until its next sentence.
+export type LastSentence = { product: string; dev: string; result: "reached" | "not-taken"; at: number; testNotSent?: true };
+
+// What the setup page shows of a held sentence (#200039758): whose, what, and whether it is the first-time check.
+export type SetupHeld = { product: string; dev: string; say: string; check?: true };
+const FIRST_CHECK = "first-check";
+
 const NOT_TAKEN = `no prompt within ${TAKEN_WAIT_MS / 1000} s`;
 
 // The id of the next action the PM session set for this Dev now — pending or already run — or null when there is none.
@@ -41,6 +59,9 @@ type Options = { configDir: string; projects: () => Project[]; devSession: DevSe
 export function createDevSentences({ configDir, projects, devSession, record, now, log }: Options) {
   const heldSentences = createHeldSentences({ configDir, log });
   const typing = new Set<string>();
+  // Per Dev session: its last result, and what was typed — only to pick the check's language, never shown or saved.
+  const last = new Map<string, LastSentence>();
+  const lastSay = new Map<string, string>();
 
   // Types a sentence into a registered Dev's session, only while that Dev is at the input prompt. allowed: the
   // sentence is one this kind may send — a fixed sentence, or the PM session's one-line reply.
@@ -72,7 +93,10 @@ export function createDevSentences({ configDir, projects, devSession, record, no
       log(`❌ Could not send ${target}: ${String(error)}`);
       return { ok: false, error: "failed" };
     }
-    return (await devSession.taken(project.repo, dev, before)) ? { ok: true } : { ok: false, error: "not-taken" };
+    const took = await devSession.taken(project.repo, dev, before);
+    last.set(session, { product: project.product, dev, result: took ? "reached" : "not-taken", at: now() });
+    lastSay.set(session, say);
+    return took ? { ok: true } : { ok: false, error: "not-taken" };
   }
 
   const notTaken = (say: string, project: Project, dev: string, why: string) => log(`⚠️ “${say}” was not taken by ${project.product} · ${dev}: ${NOT_TAKEN} (${why})`);
@@ -105,6 +129,7 @@ export function createDevSentences({ configDir, projects, devSession, record, no
   async function deliver(held: Held): Promise<void> {
     const project = projects().find((p) => p.repo === held.repo);
     if (!project) return; // Unregistered meanwhile: keep it shown rather than send it anywhere.
+    if (held.check) return deliverCheck(held, project);
     const why = held.record === held.action ? `held, next action ${held.action}` : `after decline ${held.action}`;
     if (currentActionId(project.repo, held.dev) !== held.action) {
       heldSentences.drop(held);
@@ -121,6 +146,62 @@ export function createDevSentences({ configDir, projects, devSession, record, no
     log(`▶️ Sent “${held.say}” to ${project.product} · ${held.dev} (${why})`);
   }
 
+  // A held first-time check comes from no next action and is not a press: it goes in at the prompt, and the run log
+  // never counts it.
+  async function deliverCheck(held: Held, project: Project): Promise<void> {
+    const reply = await typeInto(project, held.dev, held.say, isCheckSentence);
+    if (!reply.ok) {
+      if (reply.error === "not-taken") notTaken(held.say, project, held.dev, "held first-time check");
+      return;
+    }
+    heldSentences.drop(held);
+    log(`▶️ Sent the held first-time check to ${project.product} · ${held.dev}`);
+  }
+
+  // The first-time check (#200039758), once per Dev after the first pairing, with no button: reached when the session
+  // took it; otherwise held, to go in at the prompt. A Dev with a real sentence held is skipped — holding is one per
+  // Dev, and the check never replaces a real sentence.
+  async function checkOnce(project: Project, dev: string): Promise<"reached" | "held"> {
+    const heldFor = () => heldSentences.all().some((held) => held.repo === project.repo && held.dev === dev);
+    if (heldFor()) return "held";
+    const typed = lastSay.get(sessionName(project.repo, dev));
+    const say = typed ? checkAfter(typed) : CHECK_SENTENCES.ko;
+    const reply = await typeInto(project, dev, say, isCheckSentence);
+    if (reply.ok) {
+      log(`▶️ Sent the first-time check to ${project.product} · ${dev}`);
+      return "reached";
+    }
+    if (reply.error === "not-taken") notTaken(say, project, dev, "first-time check");
+    // A real sentence pressed while the check was typing is held already: it stays, and the check gives way.
+    if (!heldFor()) {
+      heldSentences.hold({ product: project.product, repo: project.repo, dev, say, since: now(), action: FIRST_CHECK, record: FIRST_CHECK, check: true });
+      log(`⏸ Holding the first-time check to ${project.product} · ${dev} until ${dev} is at the input prompt`);
+    }
+    return "held";
+  }
+
+  // SEND A TEST (#200039963): the check, through the same prompt check and taken watch as a panel sentence. Never
+  // held — a test typed long after the press proves nothing — and it never touches a held real sentence.
+  async function sendTest(product: string, dev: string): Promise<ActionResponse> {
+    const project = projects().find((p) => p.product === product && p.devs.includes(dev));
+    const session = project && sessionName(project.repo, dev);
+    const before = session && last.get(session);
+    const typed = session && lastSay.get(session);
+    if (!project || !session || !before || !typed) {
+      log(`⚠️ Refused the connection check to ${product} · ${dev}: no sentence was sent to that Dev yet`);
+      return { ok: false, error: "not-allowed" };
+    }
+    const say = checkAfter(typed);
+    const reply = await typeInto(project, dev, say, isCheckSentence);
+    if (reply.ok) log(`▶️ Sent the connection check to ${product} · ${dev}`);
+    else if (reply.error === "not-taken") notTaken(say, project, dev, "connection check");
+    else if (reply.error === "not-at-prompt") {
+      last.set(session, { ...before, testNotSent: true });
+      log(`⏸ Did not send the connection check to ${product} · ${dev}: ${dev} is not at the input prompt`);
+    }
+    return reply;
+  }
+
   return {
     send,
     hold: (held: Held) => heldSentences.hold(held),
@@ -128,6 +209,11 @@ export function createDevSentences({ configDir, projects, devSession, record, no
     async deliverAll() {
       for (const held of heldSentences.all()) await deliver(held);
     },
-    held: (): HeldSentence[] => heldSentences.all().map(({ product, dev, say, since, action }) => ({ product, dev, say, since, action })),
+    lastSentences: (): LastSentence[] => [...last.values()],
+    sendTest,
+    checkOnce,
+    heldForSetup: (): SetupHeld[] => heldSentences.all().map(({ product, dev, say, check }) => ({ product, dev, say, ...(check ? { check } : {}) })),
+    // The panel shows only sentences from its own buttons: a held check is the setup page's.
+    held: (): HeldSentence[] => heldSentences.all().filter((held) => !held.check).map(({ product, dev, say, since, action }) => ({ product, dev, say, since, action })),
   };
 }

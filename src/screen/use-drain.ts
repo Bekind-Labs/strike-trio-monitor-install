@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useReducer, useRef } from "react";
 import { prefersReducedMotion } from "../animate/preferences";
 import { DRAIN_FRAME_MS } from "../design/motion";
-import { drain, FULL } from "./drain";
+import { drain, FULL, type Drain, type DrainEvent } from "./drain";
 
 // The drain gauge on a screen (#200039655): one frame at a time while it is held or has colour to fill back, and
 // onDrained once when the colour is gone. The R1 turns it with notches, the Flip holds it.
 // level: where the colour is going — the count. drawn (#200039672): where it is drawn, gliding after the notches; with
-// reduced motion it is level. poured: done, and the colour has finished flowing out.
-export function useDrain(onDrained: () => void) {
-  const [state, dispatch] = useReducer(drain, FULL);
+// reduced motion it is level. poured: done, and the colour has finished flowing out. stir (#200039983): what moved the
+// colour last — the R1's water kicks its surface for it.
+// fill (#200039983): how it fills back — the gauge's own, or the R1's water (waterDrain).
+export function useDrain(onDrained: () => void, fill: (state: Drain, event: DrainEvent) => Drain = drain) {
+  const [state, dispatch] = useReducer(fill, FULL);
   const drained = useRef(onDrained);
   useEffect(() => {
     drained.current = onDrained;
@@ -38,5 +40,5 @@ export function useDrain(onDrained: () => void) {
     }),
     [],
   );
-  return { level: state.level, drawn, holding: state.holding, done: state.done, poured: state.done && !gliding, ...moves };
+  return { level: state.level, drawn, holding: state.holding, done: state.done, poured: state.done && !gliding, stir: state.stir, ...moves };
 }

@@ -16,7 +16,8 @@ export const DEFAULT_PORT = 8787;
 // production once stable or as the fallback when main breaks (iteration-plan 2026-12-01).
 export const DEFAULT_BRANCH = "main";
 
-export type RunnerConfig = { port: number; branch: string };
+// remote: the PM turned remote access on from the setup page (#200040228); it opens only when Tailscale allows it (tailscale.ts).
+export type RunnerConfig = { port: number; branch: string; remote: boolean };
 
 // The name goes to `git fetch origin <branch>`: letters, digits and . _ / - only, no leading "-" (an
 // option) and no ".." (a range).
@@ -34,13 +35,19 @@ function readSaved(dir: string): Record<string, unknown> {
 }
 
 export function loadConfig(dir: string): RunnerConfig {
-  const { port, branch } = readSaved(dir);
+  const { port, branch, remote } = readSaved(dir);
   const validPort = Number.isInteger(port) && (port as number) > 0 && (port as number) < 65536;
   return {
     port: validPort ? (port as number) : DEFAULT_PORT,
     branch: isBranchName(branch) ? branch : DEFAULT_BRANCH,
+    remote: remote === true,
   };
 }
+
+const saveRemote = (dir: string, remote: boolean) => writeFileSync(join(dir, "config.json"), JSON.stringify({ ...readSaved(dir), remote }, null, 2) + "\n");
+export const saveRemoteOn = (dir: string) => saveRemote(dir, true);
+// Turned off from the setup page (#200040230): it stays off across restarts until the PM turns it on again.
+export const saveRemoteOff = (dir: string) => saveRemote(dir, false);
 
 export function saveBranch(dir: string, branch: string): boolean {
   if (!isBranchName(branch)) return false;
@@ -54,7 +61,8 @@ export function saveBranch(dir: string, branch: string): boolean {
 // previews: each Dev's preview address (#200039304), e.g. { "echo": "https://dev-echo--<site>.netlify.app" };
 // a Dev without one stays at "Pushed". acceptance: the project's acceptance address (#200039305), e.g.
 // "https://main--<site>.netlify.app"; a project without one stays at "Merged". theme: the project's two Dev colours
-// (#200039762), "sorbet" or "mint"; a project without one shows Sorbet. The per-Dev colors of #200039541 are ignored.
+// (#200039762), "sorbet", "mint", "volt" or "flare" (#200040026), saved at registration and picked on the setup page; a project
+// without one shows the first theme no other project uses (withThemes, #200039759). The per-Dev colors of #200039541 are ignored.
 export type Project = { product: string; repo: string; devs: string[]; previews?: Record<string, string>; acceptance?: string; theme?: Theme };
 
 const isText = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
@@ -109,11 +117,59 @@ function asProject(value: unknown): Project | null {
   return { product, repo, devs, ...(kept ? { previews: kept } : {}), ...(keptAcceptance ? { acceptance: keptAcceptance } : {}), ...(isTheme(theme) ? { theme } : {}) };
 }
 
+// A project taken off the panel on the setup page (#200040235) keeps its entry with "off": true; an entry without it is on.
+// The mark is fixed: commands/lib/panel-registered.mjs and the Strike Trio skill read the same shape.
+const isOff = (entry: unknown) => (entry as { off?: unknown } | null)?.off === true;
+const repoOf = (entry: unknown) => (entry as { repo?: unknown } | null)?.repo;
+
 // A broken entry is skipped, not fatal: the other projects' cards still show.
-export function loadProjects(dir: string): Project[] {
+function readProjects(dir: string, off: boolean): Project[] {
   const { projects } = readSaved(dir);
   if (!Array.isArray(projects)) return [];
-  return projects.map(asProject).filter((project): project is Project => project !== null);
+  return projects.filter((entry) => isOff(entry) === off).map(asProject).filter((project): project is Project => project !== null);
+}
+
+// The projects on the panel: everything that reads projects (cards, next actions, stops, previews, Accept) skips one that is off.
+export const loadProjects = (dir: string): Project[] => readProjects(dir, false);
+// The projects taken off the panel, for the setup page's "Not on the panel" list.
+export const loadOffProjects = (dir: string): Project[] => readProjects(dir, true);
+
+// The theme each project shows (#200039759): its saved one, or else the first theme no project uses, in the order of
+// THEMES. With every theme in use (a fifth project), the one the fewest projects use, earliest in that order on a tie.
+export function withThemes(projects: Project[]): Project[] {
+  const count = new Map<Theme, number>(THEMES.map((theme) => [theme, 0]));
+  for (const { theme } of projects) if (theme) count.set(theme, (count.get(theme) ?? 0) + 1);
+  return projects.map((project) => {
+    if (project.theme) return project;
+    const fewest = Math.min(...count.values());
+    const theme = THEMES.find((each) => count.get(each) === fewest) as Theme;
+    count.set(theme, fewest + 1);
+    return { ...project, theme };
+  });
+}
+
+// Writes the projects list back with every valid project's theme as it shows now, so a project that had none keeps
+// the theme it was shown when another project changes; broken entries stay as they are.
+function saveProjects(dir: string, saved: Record<string, unknown>, entries: unknown[], themeOfRepo: (repo: string) => Theme | undefined) {
+  const projects = entries.map((entry) => {
+    const repo = (entry as { repo?: unknown } | null)?.repo;
+    const theme = typeof repo === "string" ? themeOfRepo(repo) : undefined;
+    return theme ? { ...(entry as object), theme } : entry;
+  });
+  writeFileSync(join(dir, "config.json"), JSON.stringify({ ...saved, projects }, null, 2) + "\n");
+}
+
+// The PM's pick on the setup page (#200039759). A theme another project shows cannot be picked; false then, and when
+// the theme or the project is unknown.
+export function saveTheme(dir: string, product: string, theme: string): boolean {
+  if (!isTheme(theme)) return false;
+  const shown = withThemes(loadProjects(dir));
+  const project = shown.find((each) => each.product === product);
+  if (!project || shown.some((other) => other !== project && other.theme === theme)) return false;
+  const saved = readSaved(dir);
+  const picked = shown.map((each) => (each === project ? { ...each, theme } : each));
+  saveProjects(dir, saved, saved.projects as unknown[], (repo) => picked.find((each) => each.repo === repo)?.theme);
+  return true;
 }
 
 // Adds a project the installer read from its folder (#200039754). A project already registered for the same
@@ -123,6 +179,42 @@ export function addProject(dir: string, project: Project): { result: "added" | "
   const projects = Array.isArray(saved.projects) ? saved.projects : [];
   const existing = projects.find((entry) => (entry as { repo?: unknown } | null)?.repo === project.repo) as { product?: unknown } | undefined;
   if (existing) return { result: "already", product: isText(existing.product) ? existing.product : project.product };
-  writeFileSync(join(dir, "config.json"), JSON.stringify({ ...saved, projects: [...projects, project] }, null, 2) + "\n");
+  // Saved with the theme it is first shown in (#200039759), so it keeps it when another project changes.
+  const theme = withThemes([...loadProjects(dir), project]).at(-1)?.theme;
+  writeFileSync(join(dir, "config.json"), JSON.stringify({ ...saved, projects: [...projects, { ...project, ...(theme ? { theme } : {}) }] }, null, 2) + "\n");
   return { result: "added", product: project.product };
+}
+
+
+// TAKE OFF on the setup page (#200040235): the entry stays, marked off, with the theme it showed saved so it can come back
+// in it; nothing else in it changes. false when no project on the panel has that name.
+export function takeOff(dir: string, product: string): boolean {
+  const shown = withThemes(loadProjects(dir));
+  const project = shown.find((each) => each.product === product);
+  if (!project) return false;
+  const saved = readSaved(dir);
+  const entries = (saved.projects as unknown[]).map((entry) => (!isOff(entry) && repoOf(entry) === project.repo ? { ...(entry as object), off: true } : entry));
+  saveProjects(dir, saved, entries, (repo) => shown.find((each) => each.repo === repo)?.theme);
+  return true;
+}
+
+// PUT ON for a project taken off: the off key goes and it is on again with its Devs and its theme — or, when another
+// project picked that theme meanwhile, the first free one. false when no project off has that name, or one on the panel does.
+export function putOn(dir: string, product: string): boolean {
+  const project = loadOffProjects(dir).find((each) => each.product === product);
+  const on = loadProjects(dir);
+  if (!project || on.some((each) => each.product === product)) return false;
+  const taken = withThemes(on).some((each) => each.theme === project.theme);
+  const saved = readSaved(dir);
+  const entries = (saved.projects as unknown[]).map((entry) => {
+    if (!isOff(entry) || repoOf(entry) !== project.repo) return entry;
+    const back = { ...(entry as Record<string, unknown>) };
+    delete back.off;
+    if (taken) delete back.theme;
+    return back;
+  });
+  writeFileSync(join(dir, "config.json"), JSON.stringify({ ...saved, projects: entries }, null, 2) + "\n");
+  const shown = withThemes(loadProjects(dir));
+  saveProjects(dir, readSaved(dir), entries, (repo) => shown.find((each) => each.repo === repo)?.theme);
+  return true;
 }

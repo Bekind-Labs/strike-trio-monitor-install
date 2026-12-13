@@ -11,6 +11,7 @@ import { NextActionPanel } from "./NextActionPanel";
 import { ProductPages } from "./ProductPages";
 import { waitsIn, type Waits } from "./product-waits";
 import { useShownProduct } from "./use-shown-product";
+import { OutOfDateMark } from "./OutOfDateMark";
 import { useHandOver } from "./use-hand-over";
 import { useArrival } from "./use-arrival";
 import { CHANGE_VARS } from "../design/motion";
@@ -124,7 +125,7 @@ export function MonitorScreen({ source, now = Date.now }: Props) {
   // A sentence the Mac holds for the shown action is said on its panel (#200039724), not again as a quiet line.
   const nextQueued = pressable !== undefined && (state.held ?? []).some((held) => held.action === pressable.id);
 
-  const macKeys = <MacKeys keys={state.macKeys} onBring={source.bringForward?.bind(source)} buzzes />;
+  const macKeys = <MacKeys keys={state.macKeys} onBring={source.bringForward?.bind(source)} />;
 
   // The demo opens its acceptance in place (#200039691); the runner's link is followed.
   const openHere = source.openAcceptance && ((wait: { product: string; dev: string }) => source.openAcceptance!(wait.product, wait.dev));
@@ -133,7 +134,7 @@ export function MonitorScreen({ source, now = Date.now }: Props) {
   if (layout === "r1")
     return (
       <>
-        <R1Screen state={state} now={now} lost={lost} onRun={source.runAction?.bind(source)} onAnswer={source.answerPermission?.bind(source)} onAccept={accepts.acceptStory} onReject={source.rejectStory?.bind(source)} onOpenHere={openHere} onBring={source.bringForward?.bind(source)} />
+        <R1Screen state={state} now={now} lost={lost} onRun={source.runAction?.bind(source)} onAnswer={source.answerPermission?.bind(source)} onPick={source.answerQuestion?.bind(source)} onAccept={accepts.acceptStory} onReject={source.rejectStory?.bind(source)} onOpenHere={openHere} onBring={source.bringForward?.bind(source)} />
         {lost && <DisconnectedNotice lastSignalAt={state.lastSignalAt} now={now} />}
       </>
     );
@@ -157,8 +158,9 @@ export function MonitorScreen({ source, now = Date.now }: Props) {
           header={(product) => (
             <>
               {notListening.some((w) => w.product === product) && <span className="pm-not-listening">PM NOT LISTENING</span>}
+              {state.filesOutOfDate?.includes(product) && <OutOfDateMark />}
               {state.demo && <DemoMark />}
-              <MacStatus connection={state.connection} lastSignalAt={state.lastSignalAt} now={now} versionsDiffer={state.versionsDiffer} />
+              <MacStatus connection={state.connection} lastSignalAt={state.lastSignalAt} now={now} versionsDiffer={state.versionsDiffer} updateHeld={state.updateHeld} />
             </>
           )}
           card={(track) => (

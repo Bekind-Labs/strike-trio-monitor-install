@@ -7,7 +7,9 @@ import { readFileSync } from "node:fs";
 import { openPrOf, parseGitHubRemote, type ReadOpenPr } from "../commands/lib/stage-watch.mjs";
 
 export type PrState = "open" | "none" | "unreadable";
-export type ReadPr = (repo: string, dev: string) => Promise<PrState>;
+// openedAt: when the open PR was created (ms since epoch), when GitHub says (#200039764).
+export type PrAnswer = { state: PrState; openedAt?: number };
+export type ReadPr = (repo: string, dev: string) => Promise<PrAnswer>;
 // When the Dev's open PR last got a review asking for changes (ms since epoch): NO_FEEDBACK when it has none, null
 // when it cannot be read (#200039665).
 export type ReadChangesRequested = (repo: string, dev: string) => Promise<number | null>;
@@ -70,5 +72,8 @@ export function createOpenPrReader(options: GitHubOptions): ReadOpenPr {
 
 export function createPrReader(options: GitHubOptions): ReadPr {
   const readOpenPr = createOpenPrReader(options);
-  return async (repo, dev) => (await readOpenPr(repo, dev)).state;
+  return async (repo, dev) => {
+    const pr = await readOpenPr(repo, dev);
+    return pr.state === "open" && pr.openedAt !== undefined ? { state: "open", openedAt: pr.openedAt } : { state: pr.state };
+  };
 }

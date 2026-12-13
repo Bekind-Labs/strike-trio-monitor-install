@@ -1,0 +1,19 @@
+/* The OUT OF DATE chip (#200039761), as on the setup canvas: Cloud 900 caps on a Cloud 500 pill. */
+.files-out-of-date {
+  flex: none;
+  align-self: center;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-label);
+  white-space: nowrap;
+  padding: var(--space-xs) var(--space-s);
+  border-radius: var(--radius-pill);
+  background: var(--color-text-tertiary);
+  color: var(--color-bg);
+}
+
+/* On the R1 at its label size; the inside margin narrows so the line keeps its dots. */
+.r1-header .files-out-of-date {
+  font-size: var(--r1-size-label);
+  padding: 0 var(--space-xs);
+}

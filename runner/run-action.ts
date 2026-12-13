@@ -3,7 +3,8 @@
 // (conditions from the security review #200039267):
 //   - the id must be pending now for a registered project's Dev (read fresh, not from the last poll);
 //   - it runs once: ids that opened are kept in <config dir>/runs.log, which survives a restart. Only an
-//     open that succeeded is written there, so a failed open can be tried again with the same button;
+//     open that succeeded is written there, so a failed open can be tried again with the same button — and so can a
+//     command that opened and then ended in ❌, once it marked its run failed in the project's ran file (#200040238);
 //   - one press is handled at a time — a press while another is opening is refused as busy;
 //   - the command must be ready-, approve-and-merge- or decline-<dev>.command, with <dev> a registered
 //     Dev, and its real path (links resolved) must sit directly in the project's own commands folder;
@@ -26,7 +27,7 @@ import { dirname, join } from "node:path";
 import type { HeldSentence, LastRun, NextAction } from "../src/monitor/types.ts";
 import { DECLINE_WAIT_MS, isSha256, type ActionError, type ActionResponse } from "../src/monitor/wire.ts";
 import type { Project } from "./config.ts";
-import { createDevSentences, type DevSession } from "./dev-sentences.ts";
+import { createDevSentences, type DevSession, type LastSentence, type SetupHeld } from "./dev-sentences.ts";
 import { finderDeclines } from "./finder-declines.ts";
 import type { Held } from "./held-sentences.ts";
 import { COMMANDS, isDecline, type Log, type Pending } from "./next-actions.ts";
@@ -62,8 +63,10 @@ export const runWithoutShell: RunFile = (file, args) =>
 const DECLINE_EXIT: Record<number, ActionError> = { 3: "review-changed", 4: "pr-changed" };
 
 export const APPLY_REVIEW = "PR 리뷰 읽고 반영해줘";
+// What ran from the panel, one JSON line each, in the runner's config dir.
+export const runLogOf = (configDir: string) => join(configDir, "runs.log");
 
-type RunRecord = { at: string; product: string; dev: string; id: string } & ({ command: string } | { say: string });
+export type RunRecord = { at: string; product: string; dev: string; id: string } & ({ command: string } | { say: string });
 
 type Options = {
   configDir: string;
@@ -76,7 +79,7 @@ type Options = {
   log: Log;
 };
 
-function readRecords(file: string): RunRecord[] {
+export function readRecords(file: string): RunRecord[] {
   let text: string;
   try {
     text = readFileSync(file, "utf8");
@@ -114,12 +117,20 @@ export function createActionRunner({ configDir, projects, reader, open, runFile 
   lastRun(): LastRun | null;
   held(): HeldSentence[];
   deliverHeld(): Promise<void>;
+  lastSentences(): LastSentence[];
+  sendTest(product: string, dev: string): Promise<ActionResponse>;
+  checkOnce(project: Project, dev: string): Promise<"reached" | "held">;
+  heldForSetup(): SetupHeld[];
 } {
-  const runLog = join(configDir, "runs.log");
+  const runLog = runLogOf(configDir);
   // The command writes whole seconds: one from the second this runner started counts as after it.
   const startedAt = Math.floor(now() / 1000) * 1000;
   let opening = false;
-  const hasRun = (id: string) => readRecords(runLog).some((record) => record.id === id);
+  const inRunLog = (id: string) => readRecords(runLog).some((record) => record.id === id);
+  // A command opened from here that ended in ❌ marked its run failed (#200040238): its record no longer holds, so the
+  // button shows again and can be pressed. Only the command itself writes that mark, in the project's own folder.
+  const ranAgainAllowed = (id: string) => reader.pending(projects()).some(({ action, failedRun }) => action.id === id && failedRun === true);
+  const hasRun = (id: string) => inRunLog(id) && !ranAgainAllowed(id);
 
   function record(at: { dev: string; id: string }, what: { command: string } | { say: string }, product: string) {
     const line: RunRecord = { at: new Date(now()).toISOString(), product, dev: at.dev, id: at.id, ...what };
@@ -131,7 +142,7 @@ export function createActionRunner({ configDir, projects, reader, open, runFile 
   function pickUpFinderDeclines() {
     for (const { project, dev, told } of finderDeclines(projects())) {
       const id = `${told.action}:finder`;
-      if (hasRun(id)) continue;
+      if (inRunLog(id)) continue;
       record({ dev, id }, { command: `decline-${dev}.command` }, project.product);
       if (told.at < startedAt) {
         log(`⚠️ “${APPLY_REVIEW}” to ${project.product} · ${dev} after the Finder decline on PR #${told.pr} (${new Date(told.at).toISOString()}) — it was submitted before the runner started. Not sent.`);
@@ -202,6 +213,10 @@ export function createActionRunner({ configDir, projects, reader, open, runFile 
     },
     hasRun,
     held: sentences.held,
+    lastSentences: sentences.lastSentences,
+    sendTest: sentences.sendTest,
+    checkOnce: sentences.checkOnce,
+    heldForSetup: sentences.heldForSetup,
     async deliverHeld() {
       pickUpFinderDeclines();
       await sentences.deliverAll();

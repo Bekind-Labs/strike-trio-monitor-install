@@ -31,10 +31,10 @@ export function createPreviewOpens({ projects }: { projects: () => Project[] }) 
       opened.record(product, dev, commit);
       return (page && previewPage(url, page)) || url;
     },
-    // Marks the "PR해" of a push whose preview was opened here.
+    // Marks the PR action (the PR button, or "PR해" before 2.2.0) of a push whose preview was opened here.
     stamp(actions: NextAction[]): NextAction[] {
       return actions.map((action) =>
-        action.kind === "say" && action.preview && isOpened(action.product, action.dev, action.preview.sha)
+        action.preview && isOpened(action.product, action.dev, action.preview.sha)
           ? { ...action, preview: { ...action.preview, opened: true as const } }
           : action,
       );

@@ -9,6 +9,12 @@ import { useStopAnswer } from "./use-stop-answer";
 // A press goes at once — the PM sees the question, every option and the pick. Every option is disabled while an answer is on its way, so a double tap sends once.
 // Only a question the Mac says the phone can answer (one question, single choice, a hook waiting) gets buttons, and
 // there is no free text ("Other"). Anything else lists the options and leaves the answer to the Dev's terminal.
+// The phone can answer a question only when the Mac says so, it is one question, and there is a Mac to send it to
+// (#200039396) — on the Flip and on the R1 (#200040058).
+export const onlyQuestion = (stop: Stop): StopQuestion | undefined => (stop.questions?.length === 1 ? stop.questions[0] : undefined);
+export const canPickOn = (stop: Stop, onPick: unknown): boolean =>
+  stop.answerable === true && onlyQuestion(stop) !== undefined && stop.id !== undefined && onPick !== undefined;
+
 type Props = {
   stop: Stop;
   onPick?: (id: string, option: number) => Promise<ActionResponse>;
@@ -32,12 +38,12 @@ function OptionText({ option, picked }: { option: StopOption; picked: boolean })
 export function QuestionAnswer({ stop, onPick, onAnswered, now }: Props) {
   const { sending, refusal, send } = useStopAnswer(stop, onAnswered);
   const questions = stop.questions ?? [];
-  const only: StopQuestion | undefined = questions.length === 1 ? questions[0] : undefined;
-  const canPick = stop.answerable === true && only !== undefined && stop.id !== undefined && onPick !== undefined;
+  const only = onlyQuestion(stop);
+  const canPick = canPickOn(stop, onPick);
   const picked = only && stop.pick ? only.options[stop.pick.option] : undefined;
 
   function pick(option: number) {
-    if (canPick) void send(() => onPick(stop.id!, option), pickedText(stop, only.options[option].label, now()));
+    if (canPick && only && onPick) void send(() => onPick(stop.id!, option), pickedText(stop, only.options[option].label, now()));
   }
 
   return (

@@ -41,20 +41,27 @@ function takeLock(file) {
   }
 }
 
+// Runs fn while holding the lock file and returns what it returns, or null when the lock stayed held for
+// LOCK_WAIT_MS: the caller tries again on its next tick.
+export function withLock(lock, fn) {
+  if (!takeLock(lock)) return null;
+  try {
+    return fn();
+  } finally {
+    rmSync(lock, { force: true });
+  }
+}
+
 export function appendEvents(repo, events, at) {
   if (events.length === 0) return;
   const file = join(repo, PM_EVENTS_FILE);
-  const lock = join(repo, LOCK_FILE);
   mkdirSync(dirname(file), { recursive: true });
-  if (!takeLock(lock)) return;
-  try {
+  withLock(join(repo, LOCK_FILE), () => {
     const written = writtenKeys(file);
     const fresh = events.filter((event) => !written.has(event.key));
     if (fresh.length === 0) return;
     const time = new Date(at).toISOString();
     // One write per tick, whole lines only: the listener never sees half a line from us.
     appendFileSync(file, fresh.map((event) => `${time}\t${event.key}\t${event.text}\n`).join(""));
-  } finally {
-    rmSync(lock, { force: true });
-  }
+  });
 }

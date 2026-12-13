@@ -10,11 +10,13 @@ import { createAnswerBook } from "./answer-book.ts";
 import type { Project } from "./config.ts";
 import type { ReadCommitAt, ReadTraceDetail, Trace, TraceDetail } from "./git-trace.ts";
 import type { FetchLastComment, FetchLatestComment, FetchStatus, FetchType, LatestComment } from "./tracker-boot.ts";
-import type { PrState, ReadChangesRequested, ReadPr } from "./github-pr.ts";
+import type { PrAnswer, PrState, ReadChangesRequested, ReadPr } from "./github-pr.ts";
 import type { PreviewWait } from "./preview-wait.ts";
 import type { AcceptanceWait } from "./acceptance-wait.ts";
 import type { CiState, ReadCi } from "./github-ci.ts";
-import { ACCEPTANCE_NOT_CONFIRMED, ACCEPTANCE_READY, STAGE_ACCEPTED, CI_FAILED, CI_PASSED, CI_RUNNING, STAGE_ASSIGNED, STAGE_DEVELOPING, STAGE_MERGED, STAGE_PR_OPEN, STAGE_PUSHED, STAGE_READY_STOPPED, STAGE_START_FAILED, STAGE_STARTING, STAGE_UNKNOWN } from "../src/monitor/wire.ts";
+import type { ReadUnpushed } from "./unpushed-work.ts";
+import { ACCEPTANCE_NOT_CONFIRMED, ACCEPTANCE_READY, STAGE_ACCEPTED, STAGE_ASSIGNED, STAGE_DEVELOPING, STAGE_MERGED, STAGE_PR_OPEN, STAGE_PUSHED, STAGE_READY_STOPPED, STAGE_UNKNOWN } from "../src/monitor/wire.ts";
+import { assignedCard, ciCard, developingCard, feedbackAfter, prStartOf, sentForPush, startingBeforeAnswers } from "./stage-starts.ts";
 import { slotOfPlace, themeOf } from "../src/monitor/dev-colors.ts";
 
 export const STATUS_TTL_MS = 30_000;
@@ -43,7 +45,8 @@ export type Where = { repo: string; dev: string; preview?: string; acceptance?: 
 // Delivered one; an Accepted one was accepted in the PM session. A merged Chore still Started counts as delivered: Chores
 // have no Delivered (#200039700).
 // reportOnly: a Started Chore with nothing pushed (#200039700) — a spike or a Chore that may end with a report only, so
-// the Dev's message stop on it is the report to accept.
+// the Dev's message stop on it is the report to accept. Only while the Dev's worktree holds nothing on no remote branch
+// (#200039872): local commits or changes mean the Dev is still working on it, and a worktree that cannot be read is no.
 // comment (#200039728): the PM's latest comment, when it was made after the merge — what REJECT? shows.
 // readyStopped (#200039707): why the Dev's ready stopped on this story, in a few words — on a Ready stopped card only.
 export type CardStage = { stage: string; since?: number; mergeSha?: string; delivered?: true; accepted?: true; reportOnly?: true; comment?: LatestComment; readyStopped?: string };
@@ -113,7 +116,10 @@ export function readTracks(projects: Project[], cardOf: CardOf, panel: PanelAcce
 // when it cannot be read (#200039665).
 // fetchType: the story's type (#200039700), for Chores, which go Started → Accepted.
 // fetchLatestComment and readCommitAt (#200039728): the PM's latest comment and the merge's time, for REJECT?.
-type StageBookOptions = { fetchStatus: FetchStatus; fetchType?: FetchType; readTrace: ReadTraceDetail; readPr?: ReadPr; readCi?: ReadCi; previewWait?: PreviewWait; acceptanceWait?: AcceptanceWait; fetchLastComment?: FetchLastComment; readChangesRequested?: ReadChangesRequested; readyAt?: ReadyAt; readyStopped?: ReadyStopped; fetchLatestComment?: FetchLatestComment; readCommitAt?: ReadCommitAt; now: () => number };
+// readUnpushed (#200039872): whether the Dev's worktree holds work on no remote branch, for a report-only Chore.
+type StageBookOptions = { fetchStatus: FetchStatus; fetchType?: FetchType; readTrace: ReadTraceDetail; readUnpushed?: ReadUnpushed; readPr?: ReadPr; readCi?: ReadCi; previewWait?: PreviewWait; acceptanceWait?: AcceptanceWait; fetchLastComment?: FetchLastComment; readChangesRequested?: ReadChangesRequested; readyAt?: ReadyAt; readyStopped?: ReadyStopped; prItSentAt?: PrItSentAt; fetchLatestComment?: FetchLatestComment; readCommitAt?: ReadCommitAt; now: () => number };
+// When the panel last sent "PR해" to the Dev (ms since epoch), or null when it never did (#200039764).
+export type PrItSentAt = (where: Where) => number | null;
 // When the Dev's ready ran for its current story (ms since epoch), or null when the runner cannot tell (#200039665).
 export type ReadyAt = (where: Where) => number | null;
 // Why the Dev's ready stopped on the story, in a few words, or null when it did not (#200039707).
@@ -123,7 +129,7 @@ const STAGE_OF_TRACE: Record<Trace, string | null> = { merged: STAGE_MERGED, pus
 // Asked only once git shows a push (#200039384): a card with no push never waits on GitHub.
 const STAGE_OF_PR: Record<PrState, string> = { open: STAGE_PR_OPEN, none: STAGE_PUSHED, unreadable: STATUS_UNKNOWN };
 // Without a PR reader no PR is ever open: the card stops at Pushed.
-const noPr: ReadPr = async () => "none";
+const noPr: ReadPr = async () => ({ state: "none" });
 
 // The card follows the furthest trace (#200039379, #200039384): Tracker Boot alone decides Assigned (not
 // started — an old push left on the Dev branch does not count), then git's Merged, GitHub's PR open, git's
@@ -139,7 +145,8 @@ function stageFrom(status: string | null, trace: Trace | null, pr: PrState | nul
 
 // pushedShaOf: the commit the Dev pushed for the story, from the same git trace as the card — null until git
 // shows a push, and once merged (#200039563).
-export type StageBook = { cardOf: CardOf; stageOf(where: Where, storyId: number): string; pushedShaOf(where: Where, storyId: number): string | null };
+// statusOf: what Tracker Boot last said of the story, without waiting, or null until it answers (#200039872).
+export type StageBook = { cardOf: CardOf; stageOf(where: Where, storyId: number): string; pushedShaOf(where: Where, storyId: number): string | null; statusOf(storyId: number): string | null };
 
 // The preview stages (#200039304) stand in for "Pushed" until a PR opens: the pushed commit is on its way to
 // the Dev's preview, then on it. Without a preview address, or while GitHub cannot be read, nothing changes.
@@ -151,29 +158,6 @@ const showsAcceptance = (stage: string) => stage === STAGE_OF_TRACE.merged;
 // The CI stages (#200039303) stand in for "PR open" once GitHub answers about the PR's CI. Until then, or while
 // it cannot be read, the card stays at "PR open".
 const showsCi = (stage: string) => stage === STAGE_OF_PR.open;
-const CI_STAGES = { running: CI_RUNNING, passed: CI_PASSED, failed: CI_FAILED } as const;
-const ciCard = (ci: CiState | null): CardStage => (ci === null || ci.state === "unreadable" ? { stage: STAGE_OF_PR.open } : { stage: CI_STAGES[ci.state], since: ci.since });
-
-// Feedback newer than the Dev's last push means the Dev is changing it again (#200039665): the card says
-// "Developing" over the push's preview and CI stages, since the first such feedback, until the Dev pushes again.
-// null — follow the push as before — without the push's time or any feedback after it.
-function feedbackAfter(pushedAt: number | null | undefined, ...feedback: (number | null)[]): number | null {
-  if (typeof pushedAt !== "number") return null;
-  const after = feedback.filter((at): at is number => at !== null && at > pushedAt);
-  return after.length === 0 ? null : Math.min(...after);
-}
-// A Developing card counts from the Dev's ready (#200039665); with no ready time it shows no time, never a wrong one.
-const developingCard = (since: number | null): CardStage => (since === null ? { stage: STAGE_DEVELOPING } : { stage: STAGE_DEVELOPING, since });
-// A Dev usually comes up within a minute of its ready (45–50 s seen, #200039673); npm ci can add a minute or two. A
-// ready that has not turned into Developing by then — refused by its guard, its terminal never opened, its session
-// never began — says so instead of Starting forever. Developing still follows if the Dev begins after all.
-export const START_FAILED_AFTER_MS = 3 * 60_000;
-// Tracker Boot says not started: Starting from a ready for this story (#200039673), else Assigned with no time.
-const assignedCard = (readyAt: number | null, now: number): CardStage => {
-  if (readyAt === null) return { stage: STAGE_ASSIGNED };
-  return { stage: now - readyAt >= START_FAILED_AFTER_MS ? STAGE_START_FAILED : STAGE_STARTING, since: readyAt };
-};
-
 // A type changes rarely: asked again only every few minutes.
 export const TYPE_TTL_MS = 5 * 60_000;
 const CHORE = "Chore";
@@ -184,16 +168,25 @@ const trackedOf = (status: string | null, type: string | null) => (awaitsAccept(
 // A commit's time never changes: asked again only rarely, in case git could not tell the first time.
 const COMMIT_TTL_MS = 10 * 60_000;
 
-export function createStageBook({ fetchStatus, fetchType, readTrace, readPr = noPr, readCi, previewWait, acceptanceWait, fetchLastComment, readChangesRequested, readyAt = () => null, readyStopped = () => null, fetchLatestComment, readCommitAt, now }: StageBookOptions): StageBook {
+export { START_FAILED_AFTER_MS } from "./stage-starts.ts";
+
+export function createStageBook({ fetchStatus, fetchType, readTrace, readUnpushed, readPr = noPr, readCi, previewWait, acceptanceWait, fetchLastComment, readChangesRequested, readyAt = () => null, readyStopped = () => null, prItSentAt = () => null, fetchLatestComment, readCommitAt, now }: StageBookOptions): StageBook {
   const statuses = createAnswerBook<string>({ ttlMs: STATUS_TTL_MS, now });
   const types = createAnswerBook<string>({ ttlMs: TYPE_TTL_MS, now });
   const traces = createAnswerBook<TraceDetail>({ ttlMs: TRACE_TTL_MS, now });
-  const prs = createAnswerBook<PrState>({ ttlMs: PR_TTL_MS, now });
+  const prs = createAnswerBook<PrAnswer>({ ttlMs: PR_TTL_MS, now });
   const cis = createAnswerBook<CiState>({ ttlMs: CI_TTL_MS, now });
   const comments = createAnswerBook<number>({ ttlMs: FEEDBACK_TTL_MS, now });
   const declines = createAnswerBook<number>({ ttlMs: FEEDBACK_TTL_MS, now });
   const latest = createAnswerBook<LatestComment>({ ttlMs: FEEDBACK_TTL_MS, now });
   const commits = createAnswerBook<number>({ ttlMs: COMMIT_TTL_MS, now });
+  const statusOf = (storyId: number) => statuses.answerOf(String(storyId), () => fetchStatus(storyId));
+  const worktrees = createAnswerBook<boolean>({ ttlMs: TRACE_TTL_MS, now });
+  // Report-only (#200039700, #200039872): nothing pushed, and the Dev's worktree read and found holding nothing unpushed.
+  const reportOnlyOf = (repo: string, dev: string, trace: Trace | null, type: string | null) => {
+    if (trace !== "none" || type !== CHORE || !readUnpushed) return {};
+    return worktrees.answerOf(JSON.stringify([repo, dev]), () => readUnpushed(repo, dev)) === false ? { reportOnly: true as const } : {};
+  };
   // The PM's latest comment, only when it was made after the merge (#200039728) — asked only while the story waits on
   // Accept. Nothing when either cannot be read: REJECT? then leaves the line out, and ready-guard reads for itself.
   const commentAfter = (repo: string, storyId: number, sha: string) => {
@@ -223,18 +216,24 @@ export function createStageBook({ fetchStatus, fetchType, readTrace, readPr = no
   const stageCardOf: CardOf = (where, storyId) => {
     const { repo, dev, preview, acceptance } = where;
     const key = keyOf(repo, dev, storyId);
-    const status = statuses.answerOf(String(storyId), () => fetchStatus(storyId));
+    const status = statusOf(storyId);
     const type = fetchType ? types.answerOf(String(storyId), () => fetchType(storyId)) : null;
     const detail = traceOf(repo, dev, storyId);
     const trace = detail?.trace ?? null;
-    const pr = trace === "pushed" ? prs.answerOf(key, () => readPr(repo, dev)) : null;
-    const stage = stageFrom(status, trace, pr);
+    const prAnswer = trace === "pushed" ? prs.answerOf(key, () => readPr(repo, dev)) : null;
+    const pr = prAnswer?.state ?? null;
+    const sentAt = trace === "pushed" ? sentForPush(prItSentAt(where), detail?.at) : null;
+    // The panel sent "PR해": the PR stage shows at once, before GitHub has a PR to show (#200039764).
+    const traced = stageFrom(status, trace, pr);
+    const stage = sentAt !== null && traced === STAGE_PUSHED ? STAGE_PR_OPEN : traced;
     const feedbackAt = trace === "pushed" ? feedbackSince(where, storyId, detail?.at, pr) : null;
     if (feedbackAt !== null) return developingCard(feedbackAt);
-    if (stage === STAGE_DEVELOPING) return { ...developingCard(readyAt(where)), ...(trace === "none" && type === CHORE ? { reportOnly: true as const } : {}) };
+    if (stage === STAGE_DEVELOPING) return { ...developingCard(readyAt(where)), ...reportOnlyOf(repo, dev, trace, type) };
     if (stage === STAGE_ASSIGNED) return assignedCard(readyAt(where), now());
+    if (stage === STATUS_UNKNOWN && (status === null || trace === null)) return startingBeforeAnswers(readyAt(where), now());
     if (showsPreview(stage) && preview && previewWait && detail?.sha) return previewWait.stageOf(preview, detail.sha);
-    if (showsCi(stage) && readCi) return ciCard(cis.answerOf(key, () => readCi(repo, dev)));
+    const prStart = prStartOf(sentAt, prAnswer?.openedAt, detail?.at);
+    if (showsCi(stage)) return ciCard(readCi ? cis.answerOf(key, () => readCi(repo, dev)) : null, prStart);
     if (showsAcceptance(stage) && acceptance && acceptanceWait && detail?.sha) {
       const tracked = trackedOf(status, type);
       return { ...acceptanceWait.stageOf({ acceptance, repo, dev }, detail.sha), mergeSha: detail.sha, ...tracked, ...("delivered" in tracked ? commentAfter(repo, storyId, detail.sha) : {}) };
@@ -245,5 +244,5 @@ export function createStageBook({ fetchStatus, fetchType, readTrace, readPr = no
     const detail = traceOf(repo, dev, storyId);
     return detail?.trace === "pushed" ? (detail.sha ?? null) : null;
   };
-  return { cardOf, stageOf: (where, storyId) => cardOf(where, storyId).stage, pushedShaOf };
+  return { cardOf, stageOf: (where, storyId) => cardOf(where, storyId).stage, pushedShaOf, statusOf };
 }

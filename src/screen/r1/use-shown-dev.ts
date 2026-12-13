@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { buzz } from "../../design/haptics";
 import type { Stop, Track } from "../../monitor/types";
 import { devOf } from "../dev-key";
 import { shownTrackOf } from "../shown-track";
@@ -16,6 +17,7 @@ export type WheelTurn = { from: string; dir: 1 | -1 };
 // held: the Dev the R1 asks about before a merge or a decline (#200039624). It stays in the big tile until the ask is
 // done or cancelled, and the wheel is the ask's to cancel, not this hook's to move.
 // choose: a small tile tapped (#200039671) chooses its Dev as a turn of the wheel would — not while held.
+// A notch that moves it gives the R1's short buzz (#200039836).
 // turn: the last notch that moved it, for the tile to slide (#200039672); a tap does not slide it.
 export function useShownDev(
   tracks: Track[],
@@ -50,7 +52,9 @@ export function useShownDev(
       event.preventDefault();
       const next = order[(at + step + order.length) % order.length];
       setChosen(next);
-      if (next !== order[at]) setTurn({ from: order[at], dir: step });
+      if (next === order[at]) return;
+      buzz("tick");
+      setTurn({ from: order[at], dir: step });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

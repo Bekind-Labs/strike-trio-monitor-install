@@ -11,7 +11,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { adbAt, type RunAdb } from "./adb-watch.ts";
 import { configDirOf } from "./config.ts";
-import { createCiReader } from "./github-ci.ts";
+import { createCiReader, createPrChecksReader } from "./github-ci.ts";
 import { createChangesRequestedReader } from "./github-reviews.ts";
 import { createOpenPrReader, createPrReader, readBotToken, remoteUrlOf } from "./github-pr.ts";
 import { keepAwake } from "./keep-awake.ts";
@@ -45,6 +45,8 @@ const readPr = createPrReader(github);
 const readOpenPr = createOpenPrReader(github);
 // The open PR's CI, from its head commit's checks (#200039303).
 const readCi = createCiReader(github);
+// The same checks judged for the PM session's "opened PR" line (#200040063).
+const readPrChecks = createPrChecksReader(github);
 // When the PM last declined the open PR — code review feedback (#200039665).
 const readChangesRequested = createChangesRequestedReader(github);
 
@@ -59,7 +61,7 @@ let stop = async () => process.exit(0);
 const updater = managed ? createUpdater({ runnerDir, configDir, run: runIn(runnerDir), restart: () => void stop() }) : undefined;
 
 try {
-  const runner = await startRunner({ configDir, distDir, adb, updater, fetchStatus, fetchType, readPr, readCi, fetchLastComment, fetchLatestComment, readChangesRequested, readOpenPr });
+  const runner = await startRunner({ configDir, distDir, adb, updater, fetchStatus, fetchType, readPr, readCi, fetchLastComment, fetchLatestComment, readChangesRequested, readOpenPr, readPrChecks });
   const setupUrl = `http://localhost:${runner.port}/setup`;
   console.log(`Strike Trio Monitor runner on 127.0.0.1:${runner.port} (settings: ${configDir})`);
   console.log(`Setup: ${setupUrl}`);

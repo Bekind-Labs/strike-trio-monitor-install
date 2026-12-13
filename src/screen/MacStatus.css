@@ -34,3 +34,11 @@
   font-weight: var(--font-weight-heavy);
   line-height: var(--line-height);
 }
+
+/* A new version held until no Dev is stopped (#200039848): a quiet arrow in the "≠"'s place, as tall as a label so
+   the worst-case header line still fits the Flip. The laptop's colour: nothing is stopped by it. */
+.mac-held {
+  display: block;
+  width: var(--font-size-label);
+  height: var(--font-size-label);
+}

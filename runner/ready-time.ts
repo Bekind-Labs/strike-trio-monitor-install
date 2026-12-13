@@ -5,7 +5,7 @@
 // than a wrong one. Small local files, read on each poll like the track itself.
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import type { ReadyAt, ReadyStopped } from "./tracks.ts";
+import type { ReadyAt, ReadyStopped, Where } from "./tracks.ts";
 import { READY_STOP_WORDS, readReadyStop } from "../commands/lib/ready-stopped.mjs";
 
 const SECOND_MS = 1000;
@@ -36,6 +36,23 @@ export const readyAt: ReadyAt = ({ repo, dev }) => {
   // time (NaN) is never at or after it.
   return at >= Math.floor(assigned / SECOND_MS) * SECOND_MS ? at : null;
 };
+
+// How long ready may take, from a press on the panel, to write its ran file — Terminal opening (#200039764).
+export const PRESS_TO_RAN_MS = 60_000;
+// When the Dev's ready was pressed on the panel (ms since epoch), or null when it was not.
+export type PressedAt = (where: Where) => number | null;
+// A ready pressed on the panel counts from the press (#200039764): the runner knows it at once, before ready writes its
+// ran file. That ran file, in whole seconds, belongs to the press when it comes within PRESS_TO_RAN_MS; one later is a
+// ready run again from Finder, and counts from itself. A press from before the story was assigned was for another.
+export const createReadyAt =
+  (pressedAt: PressedAt): ReadyAt =>
+  (where) => {
+    const ran = readyAt(where);
+    const assigned = trackChangedAt(where.repo, where.dev);
+    const press = pressedAt(where);
+    if (press === null || assigned === null || press < assigned) return ran;
+    return ran !== null && ran - press > PRESS_TO_RAN_MS ? ran : press;
+  };
 
 // Why the Dev's ready stopped on its current story (#200039707), in the panel's words — null when it did not, or when
 // the Dev ran any command after the stop (a later ready clears the record, approve-and-merge and decline move on).

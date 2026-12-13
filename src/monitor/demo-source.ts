@@ -10,9 +10,10 @@ import { playChanges } from "./demo-changes";
 // lee's PR CI has run for six minutes, mo's passed a minute ago and nia's failed two minutes ago (#200039303).
 // jo's merge has been deploying to acceptance for four minutes, kit's is ready to accept since a minute ago (#200039305);
 // kit's link opens the demo's own page, as the runner's /open-acceptance would open the project's acceptance (#200039654).
-// Each Dev takes its slot by its place in its product, as the runner does (#200039541). APP-B is set to Mint and the
-// others set no theme, so the preview shows both themes side by side (#200039762).
-const DEMO_THEMES: Partial<Record<string, Theme>> = { "APP-B": "mint" };
+// Each Dev takes its slot by its place in its product, as the runner does (#200039541). APP-A sets no theme and so is
+// Sorbet, APP-B is Mint, APP-C Volt and APP-D Flare, so the preview shows all four themes side by side (#200039762,
+// #200040026).
+const DEMO_THEMES: Partial<Record<string, Theme>> = { "APP-B": "mint", "APP-C": "volt", "APP-D": "flare" };
 const themed = (tracks: Track[]): Track[] => tracks.map((track) => (DEMO_THEMES[track.product] ? { ...track, theme: DEMO_THEMES[track.product] } : track));
 const demoTracks = (now: number): Track[] => themed(colouredByPlace([
   { product: "APP-A", dev: "ada", stage: "Pushed", story: { number: 1201, title: "Create an invite link" } },
@@ -29,6 +30,8 @@ const demoTracks = (now: number): Track[] => themed(colouredByPlace([
   { product: "APP-C", dev: "kit", stage: "Ready to accept", since: now - 60_000, story: { number: 511, title: "Search by tag" }, acceptanceUrl: "./" },
   { product: "APP-C", dev: "fay", stage: "Developing", story: { number: 512, title: "Remember the last search" } },
   { product: "APP-C", dev: "gus", stage: "Status unknown", story: { number: 519, title: "Show recent searches" } },
+  { product: "APP-D", dev: "ola", stage: "Developing", story: { number: 64, title: "Tag a note" } },
+  { product: "APP-D", dev: "pip", stage: "Assigned", story: { number: 65, title: "Pin a note to the top" } },
 ]));
 
 // A review long enough to scroll on the phone (#200039292).
@@ -172,14 +175,22 @@ const SPIKE_REPORT = [
 const reportTracks = (tracks: Track[]) => firstOn("APP-A", tracks).map((track) => (track.dev === "ada" ? { ...track, stage: "Developing", story: SPIKE } : track));
 const reportStop = (now: number): Stop => ({ product: "APP-A", dev: "ada", kind: "message", since: now - 4 * 60_000, tool: "", id: "demo-ada-report", message: SPIKE_REPORT, report: { story: SPIKE.number, title: SPIKE.title } });
 
+// ?demo=merge-report (#200039950): cy opened PR #41 and ended its turn with the PR report, and the PM session has since
+// left cy the merge — so the preview shows the merge under the report on the Flip and in the R1's bar.
+const CY_PR_REPORT = ["🔀 cy — #3105 PR opened", "PR: #41 Export monthly report", "CI: ✅ passed", "→ Code review requested in the PM session"].join("\n");
+const prReportStop = (now: number): Stop => ({ product: "APP-B", dev: "cy", kind: "message", since: now - 6 * 60_000, tool: "", id: "demo-cy-pr-report", message: CY_PR_REPORT });
+
 // ?demo=decline opens on the decline with no stop in front of it, so the preview can show its confirmation
 // (preview feedback on #200039292). Any other search shows the usual demo.
 const isDeclineDemo = (search: string) => new URLSearchParams(search).get("demo") === "decline";
 // ?demo=answered shows prompts answered in the terminal (#200039302): cy's closed with No or Esc a moment ago,
 // fay's got "Yes" while its command still runs, so a press on fay's card is refused as answered at the Mac.
-// ?demo=preview opens on ada's "PR해" alone with ada at the input prompt (preview feedback on #200039563), so the
+// ?demo=preview opens on ada's PR action alone with ada at the input prompt (preview feedback on #200039563), so the
 // preview shows locked → "Open preview" → unlocked. The pushed commit is fixed, so the unlock holds after a reload.
+// Since Strike Trio 2.2.0 the PR action is the PR button, pr-ada.command (#200039992); the usual demo keeps the "PR해"
+// sentence a project not upgraded yet still sends.
 const isPreviewDemo = (search: string) => new URLSearchParams(search).get("demo") === "preview";
+const asPrButton = ({ id, product, dev, story, pr, text, createdAt, preview }: NextAction): NextAction => ({ id, product, dev, story, pr, text, createdAt, preview, kind: "command", command: `pr-${dev}.command` });
 // ?demo=reply opens on fay's reply alone with fay at the input prompt (#200039301), so the preview shows it open.
 const isReplyDemo = (search: string) => new URLSearchParams(search).get("demo") === "reply";
 const isAnsweredDemo = (search: string) => new URLSearchParams(search).get("demo") === "answered";
@@ -218,6 +229,10 @@ const LOST_FOR_MS = 42_000;
 const macOf = (search: string, now: number): Pick<MonitorState, "connection" | "lastSignalAt"> =>
   isLostDemo(search) ? { connection: "reconnecting", lastSignalAt: now - LOST_FOR_MS } : { connection: "connected", lastSignalAt: now };
 
+const heldUpdateOf = (search: string): Pick<MonitorState, "updateHeld"> => (demoOf(search) === "held" ? { updateHeld: true } : {});
+// ?demo=out-of-date: APP-A's monitor files are older than the runner needs (#200039761).
+const outOfDateOf = (search: string): Pick<MonitorState, "filesOutOfDate"> => (demoOf(search) === "out-of-date" ? { filesOutOfDate: ["APP-A"] } : {});
+
 export function createDemoSource(search = ""): MonitorSource {
   // The scene last given and who it went to, so opening acceptance in place can give it again (#200039691).
   let shown: { state: MonitorState; deliver: (state: MonitorState) => void } | null = null;
@@ -253,7 +268,7 @@ export function createDemoSource(search = ""): MonitorSource {
       // The one scene that changes after it opens (#200039572): it plays until the page lets it go.
       let letGo = () => {};
       if (demoOf(search) === "changes") letGo = playChanges(tracks, now, listener);
-      else if (isPreviewDemo(search)) listener({ tracks, nextActions: nextActions.filter((a) => a.id === "ada-demo"), stops: [], atPrompt: [{ product: "APP-A", dev: "ada" }], held });
+      else if (isPreviewDemo(search)) listener({ tracks, nextActions: nextActions.filter((a) => a.id === "ada-demo").map(asPrButton), stops: [], atPrompt: [{ product: "APP-A", dev: "ada" }], held });
       else if (isReplyDemo(search)) listener({ tracks: firstOn("APP-C", tracks), nextActions: nextActions.filter((a) => a.id === "fay-demo"), stops: [], atPrompt: [{ product: "APP-C", dev: "fay" }], held });
       else if (acceptDemoOf(search)) {
         const kit = (track: Track) => (track.dev === "kit" ? withAcceptDemo(track, { ...acceptDemoOf(search), ...commentOf(search, now) }) : track);
@@ -265,14 +280,17 @@ export function createDemoSource(search = ""): MonitorSource {
       else if (demoOf(search) === "road") listener({ tracks: roadTracks(tracks, now), nextActions: [], stops: [] });
       else if (demoOf(search) === "starting") listener({ tracks: startingTracks(tracks, now), nextActions: [], stops: [] });
       else if (demoOf(search) === "ready-stopped") listener({ tracks: readyStoppedTracks(tracks), nextActions: [], stops: [] });
+      else if (demoOf(search) === "merge-report") listener({ tracks: firstOn("APP-B", tracks), nextActions: nextActions.filter((a) => a.id === "cy-demo"), stops: [prReportStop(now)] });
       else if (isMergeDemo(search)) listener({ tracks: firstOn("APP-B", tracks), nextActions: nextActions.filter((a) => a.id === "cy-demo"), stops: [], held });
       else if (isDeclineDemo(search)) listener({ tracks: firstOn("APP-B", tracks), nextActions: nextActions.filter((a) => a.id === "dex-demo"), stops: [], held });
       else if (isDeafDemo(search))
         listener({ tracks, nextActions: [], stops: [], notListening: [{ product: "APP-A", since: now - 2 * 60_000 }], lastRun: { product: "APP-A", dev: "bo", command: "ready-bo.command", at: now - 30_000 } });
       else if (isAnsweredDemo(search))
         listener({ tracks, nextActions, stops: demoStops(now).filter((s) => s.dev !== "cy"), answeredAtMac: [{ product: "APP-B", dev: "cy", at: now - 10_000, id: "demo-cy-answered" }], held });
-      // ada pushed two minutes ago and APP-A's PM session has not read it (#200039420).
-      else listener({ tracks, nextActions, stops: demoStops(now), held, notListening: [{ product: "APP-A", since: now - 2 * 60_000 }] });
+      // ada pushed two minutes ago and APP-A's PM session has not read it (#200039420). ?demo=held: the same scene with
+      // a new version held until no Dev is stopped (#200039848), so the preview shows the header's arrow; ?demo=out-of-date:
+      // APP-A's monitor files out of date (#200039761), so it shows the OUT OF DATE chip.
+      else listener({ tracks, nextActions, stops: demoStops(now), held, notListening: [{ product: "APP-A", since: now - 2 * 60_000 }], ...heldUpdateOf(search), ...outOfDateOf(search) });
       return () => {
         letGo();
         shown = null;

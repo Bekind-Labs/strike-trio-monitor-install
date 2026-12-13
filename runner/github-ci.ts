@@ -1,6 +1,8 @@
 // Asks GitHub how a Dev's open PR's CI is going (#200039303): the check runs of the PR's head commit, through
 // the same read-only requests and bot token as the open-PR reader. No `gh`, no Actions minutes. Anything it
 // cannot read is "unreadable", and the card stays at "PR open".
+import { prChecksOf, type ReadPrChecks } from "../commands/lib/stage-watch.mjs";
+export type { ReadPrChecks };
 import { askGitHub, askOpenPulls, type GitHubOptions } from "./github-pr.ts";
 
 // since: when the earliest check started (running), or when the last one completed (passed, failed).
@@ -36,5 +38,14 @@ export function createCiReader(options: GitHubOptions): ReadCi {
     const checks = await askGitHub(options, repo, ({ owner, name }) => ({ path: `/repos/${owner}/${name}/commits/${head}/check-runs`, params: { per_page: "100" } }));
     const runs: unknown = (checks as { check_runs?: unknown } | null)?.check_runs;
     return Array.isArray(runs) ? judge(runs as CheckRun[]) : UNREADABLE;
+  };
+}
+
+// The open PR's CI for the PM session's events file (#200040063): the same check runs, judged the way the
+// listener judges them (prChecksOf), so the runner and the listener write the same PR line.
+export function createPrChecksReader(options: GitHubOptions): ReadPrChecks {
+  return async (repo, head) => {
+    if (!COMMIT.test(head)) return { state: "unreadable" };
+    return prChecksOf(await askGitHub(options, repo, ({ owner, name }) => ({ path: `/repos/${owner}/${name}/commits/${head}/check-runs`, params: { per_page: "100" } })));
   };
 }

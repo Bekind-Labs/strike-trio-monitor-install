@@ -5,6 +5,9 @@
 //     app into dist.next and typecheck (the runner runs its TypeScript directly, so a type error would
 //     only show up as a crash after the restart);
 //   - success: dist.next becomes dist and the runner restarts itself — launchd (KeepAlive) starts it again;
+//   - a Dev is stopped (#200039760): no build and no restart; the new commit is held, and status() says so, until a
+//     check finds no Dev stopped. Asked again after the build, since a Dev can stop while it runs: then back to the
+//     running commit, to be built again later;
 //   - failure: back to the previous commit, dist untouched, and the failure is kept in update.json so the
 //     setup page can say so and the same broken commit is not rebuilt every minute.
 import { execFile } from "node:child_process";
@@ -15,8 +18,10 @@ import { loadConfig } from "./config.ts";
 
 export type Run = (command: string, args: string[], env?: Record<string, string>) => Promise<{ ok: boolean; output: string }>;
 export type UpdateFailure = { commit: string; branch: string; message: string };
-export type UpdateStatus = { branch: string; failure: UpdateFailure | null; problem: string | null };
-export type Updater = { check(): Promise<void>; status(): UpdateStatus };
+// held: a new commit that waits to install until no Dev is stopped (#200039760).
+export type UpdateStatus = { branch: string; failure: UpdateFailure | null; problem: string | null; held: string | null };
+// waitingOnMe: whether a Dev is stopped now (#200039760); left out, none is.
+export type Updater = { check(waitingOnMe?: () => boolean): Promise<void>; status(): UpdateStatus };
 
 type Options = { runnerDir: string; configDir: string; run: Run; restart: () => void };
 type Saved = { branch: string | null; failure: UpdateFailure | null };
@@ -32,6 +37,7 @@ export function createUpdater({ runnerDir, configDir, run, restart }: Options): 
   const lockMarker = join(runnerDir, "node_modules", ".strike-trio-lock-hash");
   let saved: Saved = load();
   let problem: string | null = null;
+  let held: string | null = null;
 
   function load(): Saved {
     try {
@@ -79,7 +85,7 @@ export function createUpdater({ runnerDir, configDir, run, restart }: Options): 
   }
 
   return {
-    async check() {
+    async check(waitingOnMe = () => false) {
       const { branch } = loadConfig(configDir);
       const fetched = await run("git", ["fetch", "--quiet", "origin", branch]);
       if (!fetched.ok) {
@@ -89,11 +95,13 @@ export function createUpdater({ runnerDir, configDir, run, restart }: Options): 
       problem = null;
       const target = await rev("FETCH_HEAD");
       const current = await rev("HEAD");
+      held = null;
       if (target === current) {
         if (saved.branch !== branch || saved.failure) save({ branch, failure: null });
         return;
       }
       if (saved.failure?.commit === target) return;
+      if (waitingOnMe()) return void (held = target);
 
       try {
         await build(target);
@@ -105,12 +113,19 @@ export function createUpdater({ runnerDir, configDir, run, restart }: Options): 
         console.error(`❌ Update to ${short(target)} (${branch}) failed — still running ${short(current)}.\n${message}`);
         return;
       }
+      if (waitingOnMe()) {
+        rmSync(join(runnerDir, "dist.next"), { recursive: true, force: true });
+        await run("git", ["checkout", "--quiet", "--detach", current]);
+        held = target;
+        console.log(`→ ${short(target)} (${branch}) is built, but a Dev is stopped — it installs when none is`);
+        return;
+      }
       swapDist();
       save({ branch, failure: null });
       console.log(`→ Updated to ${short(target)} (${branch}) — restarting`);
       restart();
     },
-    status: () => ({ branch: saved.branch ?? loadConfig(configDir).branch, failure: saved.failure, problem }),
+    status: () => ({ branch: saved.branch ?? loadConfig(configDir).branch, failure: saved.failure, problem, held }),
   };
 }
 

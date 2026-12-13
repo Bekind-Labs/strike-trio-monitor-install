@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { NextAction, PermissionDecision, PreviewLink, Stop } from "../../monitor/types";
 import type { ActionResponse } from "../../monitor/wire";
 import { openHereOn, type AcceptWait, type OpenHere } from "../accept-waits";
@@ -5,7 +6,10 @@ import { acceptRefusalText, rejectRefusalText, canRun, DECISION_LABEL, doneText,
 import type { useAccept, useReject } from "../use-accept";
 import type { CardColour } from "../TrackCard";
 import { useStopAnswer } from "../use-stop-answer";
+import { canPickOn } from "../QuestionAnswer";
 import { actionName, ASK_WORDS, type AskKind } from "./r1-words";
+import { StopLines } from "./StopLines";
+import { tapped } from "./tapped";
 import type { useR1Run } from "./use-r1-run";
 
 // The R1's one bar at the bottom (#200039622), tapped (#200039624): the R1's side button is Android's power key and
@@ -18,7 +22,7 @@ const Bar = ({ kind, children }: { kind: string; children: React.ReactNode }) =>
 );
 
 const Tap = ({ onTap, disabled, children }: { onTap: () => void; disabled?: boolean; children: React.ReactNode }) => (
-  <button className="r1-tap" type="button" onClick={onTap} disabled={disabled}>
+  <button className="r1-tap" type="button" onClick={tapped(onTap)} disabled={disabled}>
     {children}
   </button>
 );
@@ -40,7 +44,7 @@ type NextProps = {
 export function NextBar({ action, asking, queued, previewOpened: opened, onOpenPreview, canPress, run, onTap }: NextProps) {
   if (run?.step === "running") return <Bar kind="empty">{doneText(action)}</Bar>;
   if (queued || run?.step === "queued") return <Bar kind="empty">{queuedText(action)}</Bar>;
-  if (action.kind === "say" && action.preview && !opened) return <PreviewBar preview={action.preview} text={lockText(action, opened)!} onOpen={onOpenPreview} />;
+  if (action.preview && !opened) return <PreviewBar preview={action.preview} text={lockText(action, opened)!} onOpen={onOpenPreview} />;
   if (!canPress || !canRun(action, opened)) return <Bar kind="locked">{lockText(action, opened) ?? actionName(action)}</Bar>;
   const sending = run?.step === "sending";
   return (
@@ -68,12 +72,12 @@ function tapHint(action: NextAction, asking: AskKind | null): string {
   return action.kind === "say" ? "Tap to send" : "Tap";
 }
 
-// "PR해" waits for its preview (#200039563): the R1 opens it itself (#200039666), in the panel's own tab, so back
+// The PR action waits for its preview (#200039563): the R1 opens it itself (#200039666), in the panel's own tab, so back
 // returns to the panel. Through the runner's link where there is one, which counts it opened on every device.
 function PreviewBar({ preview, text, onOpen }: { preview: PreviewLink; text: string; onOpen: () => void }) {
   return (
     <Bar kind="next">
-      <a className="r1-tap" href={preview.open ?? preview.url} onClick={onOpen}>
+      <a className="r1-tap" href={preview.open ?? preview.url} onClick={tapped(onOpen)}>
         <span>{text}</span>
         <span className="r1-tap-hint">Tap</span>
       </a>
@@ -85,30 +89,30 @@ type StopProps = {
   stop: Stop;
   colour: CardColour;
   onAnswer?: (id: string, decision: PermissionDecision) => Promise<ActionResponse>;
+  onPick?: (id: string, option: number) => Promise<ActionResponse>;
 };
 
-const noNote = () => {};
-
 // A permission: Allow once in the Dev's colour, Deny outlined, sent at once as on the phone (#200039300) — only
-// when the phone could answer this very stop; otherwise the terminal answers it. A question is the PM session's.
-export function StopBar({ stop, colour, onAnswer }: StopProps) {
-  const { sending, refusal, send } = useStopAnswer(stop, noNote);
+// when the phone could answer this very stop; otherwise the terminal answers it. A question is answered on its options
+// (#200040058): the bar says to ask the PM session while the R1 can answer it, and the terminal when it cannot. A tap
+// after the terminal answered says so above the bar, as the Flip does (#200040062) — for that stop only, not the Dev's next.
+export function StopBar({ stop, colour, onAnswer, onPick }: StopProps) {
+  const [noted, setNoted] = useState<{ id: string | undefined; text: string } | null>(null);
+  const { sending, refusal, send } = useStopAnswer(stop, (text) => setNoted({ id: stop.id, text }));
+  const note = noted && noted.id === stop.id ? noted.text : null;
+  if (stop.kind === "question" && !canPickOn(stop, onPick)) return <Bar kind="empty">Answer it in {stop.dev}'s terminal</Bar>;
   if (stop.kind !== "permission") return <Bar kind="empty">Ask the PM session</Bar>;
   const canAnswer = stop.answerable === true && stop.request !== undefined && stop.id !== undefined && onAnswer !== undefined;
   if (!canAnswer) return <Bar kind="empty">Answer it in {stop.dev}'s terminal</Bar>;
   const answer = (decision: PermissionDecision) => void send(() => onAnswer(stop.id!, decision), "");
   return (
     <>
-      {refusal && (
-        <p className="r1-refusal" role="alert">
-          {refusal}
-        </p>
-      )}
+      <StopLines refusal={refusal} note={note} />
       <Bar kind="stop">
-        <button type="button" className={`r1-allow r1-allow-${colour}`} disabled={sending} onClick={() => answer("allow")}>
+        <button type="button" className={`r1-allow r1-allow-${colour}`} disabled={sending} onClick={tapped(() => answer("allow"))}>
           {DECISION_LABEL.allow}
         </button>
-        <button type="button" className="r1-deny" disabled={sending} onClick={() => answer("deny")}>
+        <button type="button" className="r1-deny" disabled={sending} onClick={tapped(() => answer("deny"))}>
           {DECISION_LABEL.deny}
         </button>
       </Bar>
@@ -149,7 +153,7 @@ export function AcceptBar({ wait, run, canPress, onTap, onOpenHere }: AcceptProp
   if (wait.url)
     return (
       <Bar kind="next">
-        <a className="r1-tap" href={wait.url} onClick={openHereOn(wait, onOpenHere)}>
+        <a className="r1-tap" href={wait.url} onClick={tapped(openHereOn(wait, onOpenHere))}>
           <span>Open acceptance</span>
           <span className="r1-tap-hint">Tap</span>
         </a>
@@ -174,7 +178,7 @@ export function ChooseBar({ wait, acceptRun, rejectRun, canReject, onAccept, onR
   if (rejectRun.step === "rejected") return <Bar kind="empty">{`Rejected — ${wait.dev} starts again`}</Bar>;
   return (
     <section className="r1-bar r1-bar-choose" aria-label="Next action">
-      <button type="button" className="r1-choose" aria-label="Reject" onClick={onReject} disabled={!canReject || rejectRun.step === "sending"}>
+      <button type="button" className="r1-choose" aria-label="Reject" onClick={tapped(onReject)} disabled={!canReject || rejectRun.step === "sending"}>
         {rejectRun.step === "refused" ? (
           <span className="r1-tap-refused" role="alert">
             {rejectRefusalText(rejectRun.error)}
@@ -186,7 +190,7 @@ export function ChooseBar({ wait, acceptRun, rejectRun, canReject, onAccept, onR
           </>
         )}
       </button>
-      <button type="button" className="r1-choose" aria-label="Accept" onClick={onAccept} disabled={acceptRun.step === "sending"}>
+      <button type="button" className="r1-choose" aria-label="Accept" onClick={tapped(onAccept)} disabled={acceptRun.step === "sending"}>
         {acceptRun.step === "refused" ? (
           <span className="r1-tap-refused" role="alert">
             {acceptRefusalText(acceptRun.error)}

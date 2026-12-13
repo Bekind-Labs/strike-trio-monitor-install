@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { NextAction } from "../monitor/types";
 import type { ActionError, ActionResponse } from "../monitor/wire";
-import { isTyped, reviewOf } from "./run-command";
+import { isOnePress, reviewOf } from "./run-command";
 
 export type RunAction = (id: string, reviewSha?: string) => Promise<ActionResponse>;
 
@@ -23,6 +23,6 @@ export function usePress(action: NextAction, onRun: RunAction | undefined) {
     setPress(reply.ok ? { step: reply.held ? "queued" : "running" } : { step: "refused", error: reply.error });
     return reply;
   }
-  const ask = () => (isTyped(action) ? void confirm() : setPress({ step: "confirming" }));
+  const ask = () => (isOnePress(action) ? void confirm() : setPress({ step: "confirming" }));
   return { press, ask, cancel: () => setPress({ step: "idle" }), confirm };
 }

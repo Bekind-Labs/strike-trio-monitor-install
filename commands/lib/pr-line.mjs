@@ -1,22 +1,17 @@
-// The PM session's "opened PR" line and the open PR it names (#200039680, moved out of stage-watch.mjs, which
-// runs it). Node built-ins only, like stage-watch.mjs: Strike Trio copies both files to every project.
+// The PM session's "opened PR" line, the open PR it names and that PR's CI (#200039680, moved out of
+// stage-watch.mjs, which runs it; CI from GitHub since #200040063). Node built-ins only, like stage-watch.mjs: Strike Trio copies both files to every project.
 import { execFile } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const GIT_TIMEOUT_MS = 5000;
 
-// The Dev reports a PR after its CI finished, waiting up to 20 minutes (track file, "PR을 연 뒤"): the line is
-// written anyway this long after the PR opened, saying the report was not found.
+// The PR line is written anyway this long after the PR opened when its CI result could not be read — no checks
+// showed up, GitHub could not be asked, or CI still runs past its own 15-minute limit.
 export const PR_WAIT_MS = 25 * 60_000;
 
-// The CI result a PR report gives on its "CI:" line, or null for a report without one.
-export function ciOf(reportText) {
-  return /^CI:[ \t]*(\S.*?)[ \t]*$/m.exec(reportText)?.[1] ?? null;
-}
-
-// Whether the project runs CI on its PRs: a workflow under .github/workflows that runs on pull_request. Decided
-// from the project, not the Dev's report — a Dev that speaks before CI finishes sends no "CI:" line (#200039684).
+// Whether the project runs CI on its PRs: a workflow under .github/workflows that runs on pull_request. Without
+// one the PR line is written as soon as the PR is seen open (#200039684, #200040063).
 const WORKFLOW = /\.ya?ml$/;
 const ON_PULL_REQUEST = /\bpull_request\b/;
 
@@ -29,17 +24,17 @@ export function hasPrCi(repo) {
   }
 }
 
-// The Dev's report counts for the PR line when it came after the PR opened and, in a project with CI, carries the
-// CI result. Anything the Dev says before CI finishes is not the PR report (#200039684).
-export function isPrReport(report, openedAt, ci) {
-  return report !== null && report.at > openedAt && (!ci || ciOf(report.text) !== null);
+// ci: null in a project without CI, the done checks (prChecksOf) once CI finished, or "not found" when PR_WAIT_MS
+// passed without them. The CI result comes from GitHub, not from a Dev report: the PR button opens the PR and
+// the Dev sends none (#200040063).
+export function prEventOf(dev, story, number, ci = null) {
+  return { key: prKey(story, number), text: `${dev} opened PR #${number} for #${story}${ciNote(ci)}` };
 }
 
-// report: the Dev's PR report (isPrReport), or null when none came in PR_WAIT_MS. ci: whether the project has CI.
-export function prEventOf(dev, story, number, report, ci = false) {
-  const result = report ? ciOf(report.text) : null;
-  const note = report ? (result ? ` — CI: ${result}` : "") : ci ? " — CI report not found" : " — report not found";
-  return { key: prKey(story, number), text: `${dev} opened PR #${number} for #${story}${note}` };
+function ciNote(ci) {
+  if (ci === null) return "";
+  if (ci === "not found") return " — CI result not found";
+  return ci.failed.length === 0 ? " — CI: ✅" : ` — CI: ❌ ${ci.failed.join(", ")}`;
 }
 
 export const prKey = (story, number) => `pr:${story}:${number}`;
@@ -65,6 +60,8 @@ export function remoteUrlOf(repo) {
 }
 
 const UNREADABLE = { state: "unreadable" };
+// The head commit goes into the checks' API path, so only a full commit id passes.
+const COMMIT = /^[0-9a-f]{40}$/;
 
 // GitHub's list of the Dev branch's open PRs (at most one) → the open PR with its number and, when GitHub says,
 // when it opened. Anything else is "unreadable", never a crash: no PR event is written then.
@@ -75,7 +72,29 @@ export function openPrOf(pulls) {
   if (!(Number.isInteger(number) && number > 0)) return UNREADABLE;
   // When it opened: the PR line waits for a report newer than that (#200039680).
   const openedAt = Date.parse(pulls[0]?.created_at);
-  return Number.isNaN(openedAt) ? { state: "open", number } : { state: "open", number, openedAt };
+  // Its head commit: the checks the PR line waits for are that commit's (#200040063).
+  const head = pulls[0]?.head?.sha;
+  return { state: "open", number, ...(Number.isNaN(openedAt) ? {} : { openedAt }), ...(typeof head === "string" && COMMIT.test(head) ? { head } : {}) };
+}
+
+// --- The open PR's CI (#200040063): its head commit's check runs.
+
+// What `gh pr checks` files under "skipping": they neither hold the PR line nor count as its result.
+const SKIPPING = ["skipped", "neutral"];
+// CI is the project's pull-request workflows, run by GitHub Actions. Until one of its checks shows up the PR line
+// waits, so a Netlify check that finished first does not end it early.
+const CI_APP = "github-actions";
+
+// GitHub's check runs of the head commit → { state: "done", failed: [names] } once no counted check is pending,
+// "pending" while one is, "none" before any CI check showed up, "unreadable" for anything else.
+export function prChecksOf(body) {
+  const runs = body?.check_runs;
+  if (!Array.isArray(runs)) return UNREADABLE;
+  const counted = runs.filter((run) => !(run?.status === "completed" && SKIPPING.includes(run?.conclusion)));
+  if (!counted.some((run) => run?.app?.slug === CI_APP)) return { state: "none" };
+  if (counted.some((run) => run?.status !== "completed")) return { state: "pending" };
+  const failed = counted.filter((run) => run.conclusion !== "success").map((run) => String(run.name));
+  return { state: "done", failed: [...new Set(failed)] };
 }
 
 const GH_TIMEOUT_MS = 10_000;
@@ -86,18 +105,32 @@ function runGhCli(args) {
   });
 }
 
+// One read-only gh api ask about the project's GitHub repo: the parsed answer, or UNREADABLE without running gh
+// when origin is not on GitHub.
+async function askGh(runGh, remoteUrl, repo, argsOf) {
+  const remote = await remoteUrl(repo);
+  const github = remote === null ? null : parseGitHubRemote(remote);
+  if (!github) return UNREADABLE;
+  const answer = await runGh(["api", "-X", "GET", ...argsOf(github)]);
+  if (!answer.ok) return UNREADABLE;
+  try {
+    return JSON.parse(answer.out);
+  } catch {
+    return UNREADABLE;
+  }
+}
+
 export function createGhOpenPrReader({ runGh = runGhCli, remoteUrl = remoteUrlOf } = {}) {
   return async (repo, dev) => {
-    const remote = await remoteUrl(repo);
-    const github = remote === null ? null : parseGitHubRemote(remote);
-    if (!github) return UNREADABLE;
-    const { owner, name } = github;
-    const answer = await runGh(["api", "-X", "GET", `repos/${owner}/${name}/pulls`, "-f", "state=open", "-f", `head=${owner}:dev-${dev}`, "-f", "per_page=1"]);
-    if (!answer.ok) return UNREADABLE;
-    try {
-      return openPrOf(JSON.parse(answer.out));
-    } catch {
-      return UNREADABLE;
-    }
+    const pulls = await askGh(runGh, remoteUrl, repo, ({ owner, name }) => [`repos/${owner}/${name}/pulls`, "-f", "state=open", "-f", `head=${owner}:dev-${dev}`, "-f", "per_page=1"]);
+    return pulls === UNREADABLE ? UNREADABLE : openPrOf(pulls);
+  };
+}
+
+export function createGhPrChecksReader({ runGh = runGhCli, remoteUrl = remoteUrlOf } = {}) {
+  return async (repo, head) => {
+    if (!COMMIT.test(head)) return UNREADABLE;
+    const checks = await askGh(runGh, remoteUrl, repo, ({ owner, name }) => [`repos/${owner}/${name}/commits/${head}/check-runs`, "-f", "per_page=100"]);
+    return checks === UNREADABLE ? UNREADABLE : prChecksOf(checks);
   };
 }

@@ -4,7 +4,8 @@ import { themeOf } from "../../monitor/dev-colors";
 import { isStartTrouble } from "../stage-steps";
 import { PREVIEW_OPENED, shortWaited, YOUR_TURN } from "./r1-words";
 import { bigWaitedText, chipClockText, clockText } from "../waited";
-import { CHOOSE_QUESTION } from "../run-command";
+import { CHOOSE_QUESTION, isPrButton } from "../run-command";
+import { tapped } from "./tapped";
 
 // The R1's tiles (#200039622): the big tile for the Dev shown — working, or stopped — and a small tile per other Dev.
 
@@ -30,7 +31,8 @@ function WorkingTile({
   choosing?: boolean;
   previewOpened?: boolean;
 }) {
-  const saying = next?.kind === "say";
+  // The PR button (Strike Trio 2.2.0) is the PM's turn as the "PR해" sentence was.
+  const saying = next !== undefined && (next.kind === "say" || isPrButton(next));
   return (
     <section
       className={`r1-tile r1-tile-${cardColourOf(track)}`}
@@ -87,7 +89,7 @@ function stopWhat(stop: Stop): string | null {
   return stop.request.kind === "run" ? stop.request.command : stop.request.path;
 }
 
-// The PM session's advice on a permission (a question's pick is its option bar, QuestionOptions).
+// The PM session's advice on a permission (a question's pick is its option bar, QuestionOptions.tsx).
 function adviceOf(stop: Stop): string | null {
   if (!stop.advice) return null;
   return `PM: ${stop.advice.decision}${stop.advice.reason ? ` — ${stop.advice.reason}` : ""}`;
@@ -154,26 +156,6 @@ function StoppedTile({
   );
 }
 
-// A question's options (#200039698, R1Ask), in the other Devs' tiles' place: 64-px bars, the PM session's pick filled
-// with the Dev's colour and marked PM'S PICK, the others on Cloud 800. Only shown — the R1 does not answer by tapping.
-export function QuestionOptions({ track, stop }: { track: Track; stop: Stop }) {
-  const options = stop.questions?.[0]?.options ?? [];
-  if (options.length === 0) return null;
-  return (
-    <ul className="r1-options" aria-label="Options">
-      {options.map((option, i) => {
-        const picked = stop.pick?.option === i;
-        return (
-          <li key={i} className={picked ? `r1-option r1-option-${cardColourOf(track)}` : "r1-option"}>
-            <span className="r1-option-label">{option.label}</span>
-            {picked && <span className="r1-option-pick">PM's pick</span>}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 // A tap anywhere on a small tile — also on the part of one cut at the right edge — makes its Dev the big tile, as a
 // turn of the wheel would (#200039671); the header and the bar follow, so a tap never runs another Dev's action.
 // A stop, then a next action, is told in its stage: the big tile never moves to it by itself (#200039693).
@@ -197,7 +179,7 @@ export function SmallTile({
       className={`r1-small r1-small-${cardColourOf(track)}${stop ? " r1-small-stopped" : ""}`}
       data-theme={themeOf(track.theme)}
     >
-      <button type="button" className="r1-small-tap" onClick={onTap}>
+      <button type="button" className="r1-small-tap" onClick={tapped(onTap)}>
         <span className="r1-name">
           <span
             className={`r1-colour-dot r1-colour-dot-${cardColourOf(track)}`}

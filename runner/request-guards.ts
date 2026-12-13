@@ -24,10 +24,14 @@ export function send(res: http.ServerResponse, status: number, body: string, typ
 export const sendJson = (res: http.ServerResponse, status: number, value: unknown) =>
   send(res, status, JSON.stringify(value), "application/json");
 
+export function notFramed(res: http.ServerResponse) {
+  for (const [name, value] of Object.entries(NOT_FRAMED)) res.setHeader(name, value);
+}
+
 // Sets the no-framing headers on every answer, then refuses a request at another Host or a POST from another Origin.
 // True when it has answered the request.
 export function refuseStranger(req: http.IncomingMessage, res: http.ServerResponse, self: string): boolean {
-  for (const [name, value] of Object.entries(NOT_FRAMED)) res.setHeader(name, value);
+  notFramed(res);
   if (req.headers.host !== self) {
     send(res, 421, "This runner only answers at http://" + self);
     return true;
@@ -49,9 +53,12 @@ function sameSecret(given: string, expected: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+// What follows "Bearer " in the request's Authorization, or "" when there is none.
+export const bearerOf = (req: http.IncomingMessage) => /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1] ?? "";
+
 export function hasToken(req: http.IncomingMessage, token: string): boolean {
-  const match = /^Bearer (.+)$/.exec(req.headers.authorization ?? "");
-  return Boolean(token) && match !== null && sameSecret(match[1], token);
+  const given = bearerOf(req);
+  return Boolean(token) && given !== "" && sameSecret(given, token);
 }
 
 export const isJson = (req: http.IncomingMessage) => (req.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase() === "application/json";

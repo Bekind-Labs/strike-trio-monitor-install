@@ -21,6 +21,9 @@
 // A spike pushes to spike/<story>, not the dev branch (local rule 2026-12-05): nothing shows that push, so its
 // report is a message for the PM to carry to the tracker — only a report about pushing its own story's spike branch
 // (spike/<the header's story>); another spike branch mentioned in passing does not make a report a message.
+//
+// Nor is the Dev's reply to the monitor's connection check (#200039963): the check asks it to reply only 확인 / ok,
+// which asks the PM nothing. A reply that says anything more still counts — it shows rather than hides.
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
@@ -36,6 +39,10 @@ export function isReport(text) {
   const story = header[1] ?? header[2];
   return !new RegExp(`\\bspike/${story}(?!\\d)`).test(text);
 }
+
+const CHECK_REPLY = /^\s*(?:확인|ok)[.!]?\s*$/i;
+
+export const isCheckReply = (text) => CHECK_REPLY.test(text);
 
 // The tmux session name ready gives a Dev (commands/lib/tmux-dev.sh) — the hook's files are named after it.
 export const sessionName = (repo, dev) => `${basename(repo).replace(/[.:]/g, "_")}-${dev}`;
@@ -83,7 +90,7 @@ export function readAsked(stateDir, repo, dev) {
   const state = readState(stateDir, repo, dev);
   if (state?.state !== "idle" || typeof state.id !== "string" || !Number.isInteger(state.at)) return null;
   const last = readLast(repo, dev);
-  if (!last || last.id !== state.id || last.message.trim() === "" || isReport(last.message)) return null;
+  if (!last || last.id !== state.id || last.message.trim() === "" || isReport(last.message) || isCheckReply(last.message)) return null;
   const story = currentStory(repo, dev);
   const started = story && startedOn(repo, dev, story.number);
   if (started === null || !(state.at * 1000 > started)) return null;

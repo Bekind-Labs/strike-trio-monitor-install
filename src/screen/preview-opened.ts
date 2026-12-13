@@ -23,7 +23,7 @@ function readSaved(): string[] {
 
 // The push this action's preview shows; without a commit, the action itself stands in for it.
 export function openedKeyOf(action: NextAction): string | null {
-  if (action.kind !== "say" || !action.preview) return null;
+  if (!action.preview) return null;
   return JSON.stringify([action.product, action.dev, action.preview.sha ?? action.id]);
 }
 
@@ -31,9 +31,9 @@ function hasOpened(key: string): boolean {
   return readSaved().includes(key) || unsaved.has(key);
 }
 
-// Whether "PR해" may go: its preview was opened here or, as the runner says, on the Mac.
+// Whether the PR action may go: its preview was opened here or, as the runner says, on the Mac.
 export function isPreviewOpened(action: NextAction): boolean {
-  if (action.kind === "say" && action.preview?.opened) return true;
+  if (action.preview?.opened) return true;
   const key = openedKeyOf(action);
   return key !== null && hasOpened(key);
 }

@@ -39,19 +39,20 @@ export type Track = {
 // The review a decline submits (#200039292): the body the phone shows, and its sha256, which the phone sends back
 // so the command submits only the body that was shown.
 export type Review = { body: string; sha: string };
-type NextActionBase = { id: string; product: string; dev: string; story: number | null; pr: number | null; text: string; createdAt: number };
+// preview: on the PR action only — the PR button (pr-<dev>.command, Strike Trio 2.2.0) or, before 2.2.0, the "PR해"
+// sentence — the Dev's preview to open first (#200039563).
+type NextActionBase = { id: string; product: string; dev: string; story: number | null; pr: number | null; text: string; createdAt: number; preview?: PreviewLink };
 export type NextActionKind =
   | { kind: "command"; command: string; review?: Review }
   // inputNotEmpty: the runner sees text in the Dev's input box, so the sentence waits (#200039548).
-  // preview: on "PR해" only, the Dev's preview to open first (#200039563).
-  | { kind: "say"; say: string; inputNotEmpty?: true; preview?: PreviewLink }
+  | { kind: "say"; say: string; inputNotEmpty?: true }
   // reason: why, when the answer names an option of a Dev's question — the phone marks it as the PM's pick (#200039396).
   // Any other answer is a reply typed into the Dev's input box like a sentence (#200039301): inputNotEmpty as for say.
   | { kind: "answer"; answer: string; reason?: string; inputNotEmpty?: true }
   | { kind: "permission"; decision: PermissionDecision; reason?: string };
 export type NextAction = NextActionBase & NextActionKind;
-// The Dev's preview "PR해" waits for (#200039563): the address to open, built by the runner, and the commit the Dev
-// pushed — null when the Mac cannot tell. Opening it is remembered per commit, so a new push locks "PR해" again.
+// The Dev's preview the PR action waits for (#200039563): the address to open, built by the runner, and the commit the
+// Dev pushed — null when the Mac cannot tell. Opening it is remembered per commit, so a new push locks it again.
 // opened: the runner saw this push's preview opened through its /open link, e.g. in the Mac's browser (#200039579).
 // open: that /open link, relative to the runner, when the push is known — the R1 opens it in its tab (#200039666).
 export type PreviewLink = { url: string; sha: string | null; open?: string; opened?: true };
@@ -139,6 +140,12 @@ export type MonitorState = {
   versionsDiffer?: true;
   // The Mac keys whose apps are installed on the Mac, in the panel's order (#200039686); absent or empty: no key row.
   macKeys?: MacKey[];
+  // A new version of the runner waits to install until no Dev is stopped (#200039760); absent when none waits. The demo
+  // sets it only on ?demo=held (#200039848).
+  updateHeld?: true;
+  // The products whose monitor files are older than the runner needs (#200039761) — "모니터 연결" again brings them up
+  // to date. Absent or empty when none is; a project that records no version is told on the setup page only.
+  filesOutOfDate?: string[];
   // Set by the demo source only (#200039691): the page shows demo data, and says so. The runner's source never sets it.
   demo?: true;
 };

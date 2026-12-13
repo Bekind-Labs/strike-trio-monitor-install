@@ -3,7 +3,7 @@ import { buzz } from "../design/haptics";
 import type { NextAction } from "../monitor/types";
 import { ConfirmDecline } from "./ConfirmDecline";
 import { ConfirmRun } from "./ConfirmRun";
-import { canRun, declineButtonLabel, doneText, isDecline, isMerge, isReady, isTyped, lockText, queuedText, refusalText, reviewOf, targetOf } from "./run-command";
+import { canRun, declineButtonLabel, doneText, isDecline, isMerge, isOnePress, isPrButton, isReady, lockText, PR_BUTTON_LABEL, queuedText, refusalText, reviewOf, targetOf } from "./run-command";
 import { RunningLine } from "./RunningLine";
 import { MergePanel } from "./HoldToDrain";
 import { usePress, type RunAction } from "./use-press";
@@ -21,7 +21,7 @@ export function setAgoText(createdAt: number, now: number): string {
 function buttonLabel(action: NextAction): string {
   switch (action.kind) {
     case "command":
-      return isDecline(action) ? declineButtonLabel(action) : `Run ${action.command}`;
+      return isDecline(action) ? declineButtonLabel(action) : isPrButton(action) ? PR_BUTTON_LABEL : `Run ${action.command}`;
     case "say":
       return `Send “${action.say}”`;
     case "answer":
@@ -56,7 +56,7 @@ function detail(action: NextAction): string | null {
 // who it is for, and the message is what it answers.
 type Props = { action: NextAction; colour: CardColour; queued: boolean; now: () => number; onRun?: RunAction; onStarted?: (action: NextAction) => void; inStop?: boolean };
 
-// "PR해" waits for its Dev's preview (#200039563): opening it from here is remembered for that push.
+// The PR action waits for its Dev's preview (#200039563): opening it from here is remembered for that push.
 function usePreviewOpened(action: NextAction) {
   const key = openedKeyOf(action);
   const [, opened] = useState(0);
@@ -82,10 +82,10 @@ function ActionPanel({ action, colour, queued, now, onRun, onStarted, inStop = f
   const { previewOpened, openPreview } = usePreviewOpened(action);
   // A ready leaves its confirmation the moment it is confirmed (#200039685): nothing is left to press while it runs.
   const starting = isReady(action) && (press.step === "sending" || press.step === "running");
-  const asking = press.step === "confirming" || (press.step === "sending" && !isTyped(action) && !starting);
+  const asking = press.step === "confirming" || (press.step === "sending" && !isOnePress(action) && !starting);
   const locked = lockText(action, previewOpened);
   const waiting = queued || press.step === "queued";
-  const preview = action.kind === "say" && press.step !== "running" ? action.preview : undefined;
+  const preview = press.step !== "running" ? action.preview : undefined;
   const review = asking ? reviewOf(action) : null;
   // A tap lands with a tick; a confirm that runs with a heavy buzz (#200039653).
   const tap = () => {

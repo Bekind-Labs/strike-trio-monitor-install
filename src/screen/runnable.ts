@@ -2,7 +2,8 @@
 // and one matcher for the Flip (run-command.ts) and the R1 (r1-words.ts), so a new command is added once (#200039722).
 import type { NextAction } from "../monitor/types";
 
-export const RUNNABLE = ["approve-and-merge", "ready", "decline"] as const;
+// pr: the PR button (Strike Trio 2.2.0) — the Mac opens the Dev's PR as the bot, in place of the "PR해" sentence.
+export const RUNNABLE = ["approve-and-merge", "ready", "decline", "pr"] as const;
 export type Runnable = (typeof RUNNABLE)[number];
 
 // A command action names its file "<name>-<dev>.command".

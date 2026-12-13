@@ -1,5 +1,6 @@
 // What the R1's layout says (#200039622), kept apart from its markup so the words live in one place.
 import type { NextAction } from "../../monitor/types";
+import { PR_BUTTON_LABEL } from "../run-command";
 import { type Runnable, runnableOf } from "../runnable";
 import { waitedCount } from "../waited";
 
@@ -11,7 +12,7 @@ export function shortWaited(since: number, now: number): string {
 }
 
 // The R1's own words for the commands the panel can press (the list and its matcher: runnable.ts, #200039722).
-const COMMAND_NAMES: Record<Runnable, string> = { "approve-and-merge": "Approve & merge", ready: "Ready", decline: "Decline" };
+const COMMAND_NAMES: Record<Runnable, string> = { "approve-and-merge": "Approve & merge", ready: "Ready", decline: "Decline", pr: PR_BUTTON_LABEL };
 
 // The bottom bar's words for a next action (the stylesheet uppercases them).
 export function actionName(action: NextAction): string {

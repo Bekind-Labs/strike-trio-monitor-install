@@ -42,6 +42,19 @@ function Laptop({ off }: { off: boolean }) {
   );
 }
 
+// Lucide "arrow-down-to-line" (ISC licence, lucide.dev): a new version waiting to come down (#200039848).
+const ARROW_DOWN_TO_LINE = ["M12 17V3", "m6 11 6 6 6-6", "M19 21H5"];
+
+function Held() {
+  return (
+    <svg className="mac-held" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {ARROW_DOWN_TO_LINE.map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
+}
+
 // Its own clock, so only the icon's time re-renders every second while the Mac is lost.
 function MacLost({ lastSignalAt, now }: { lastSignalAt: number | undefined; now: () => number }) {
   const time = useClock(now, SECOND_TICK_MS);
@@ -55,18 +68,28 @@ function MacLost({ lastSignalAt, now }: { lastSignalAt: number | undefined; now:
 }
 
 // versionsDiffer: the panel reloaded for the runner's commit and still is not on it (#200039661).
-type Props = { connection: Connection | undefined; lastSignalAt: number | undefined; now: () => number; versionsDiffer?: boolean };
+// updateHeld: the runner holds a new version until no Dev is stopped (#200039760).
+type Props = { connection: Connection | undefined; lastSignalAt: number | undefined; now: () => number; versionsDiffer?: boolean; updateHeld?: boolean };
+
+// One mark at most beside the laptop: the "≠" warns, so it keeps the place over a held update, which sorts itself out.
+function connectedName(versionsDiffer: boolean, updateHeld: boolean): string {
+  if (versionsDiffer) return "Mac connected, panel on a different version";
+  if (updateHeld) return "Mac connected, new version installs when no Dev is stopped";
+  return "Mac connected";
+}
 
 // The right end of the header line (#200039573): a quiet laptop, or the laptop crossed out in Peach with how long
 // the Mac has been lost. Nothing in demo mode, nor before pairing — the not-paired line says what to do then.
 // A panel on a different version than the runner gets a Peach "≠" beside the laptop (#200039661) — in the time's
 // place, so the worst-case header line still fits the Flip. While the Mac is lost, the lost time keeps the place.
-export function MacStatus({ connection, lastSignalAt, now, versionsDiffer = false }: Props) {
+// A new version held until no Dev is stopped gets a quiet arrow in the same place (#200039848) — not Peach: nothing
+// is stopped by it.
+export function MacStatus({ connection, lastSignalAt, now, versionsDiffer = false, updateHeld = false }: Props) {
   if (connection === "connected")
     return (
-      <span className="mac-status" role="img" aria-label={versionsDiffer ? "Mac connected, panel on a different version" : "Mac connected"}>
+      <span className="mac-status" role="img" aria-label={connectedName(versionsDiffer, updateHeld)}>
         <Laptop off={false} />
-        {versionsDiffer && <span className="mac-differs">≠</span>}
+        {versionsDiffer ? <span className="mac-differs">≠</span> : updateHeld && <Held />}
       </span>
     );
   if (connection === "reconnecting") return <MacLost lastSignalAt={lastSignalAt} now={now} />;

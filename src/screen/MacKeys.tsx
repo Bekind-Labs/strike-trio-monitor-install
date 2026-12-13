@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { buzz } from "../design/haptics";
+import { buzz, type Haptic } from "../design/haptics";
 import { hasDoubleTap, type ActionResponse, type MacKey, type MacKeyGesture } from "../monitor/wire";
 import claudeLogo from "../assets/mac-keys/claude-white.svg";
 import chromeLogo from "../assets/mac-keys/chrome-white.svg";
@@ -41,17 +41,18 @@ function nextGesture(last: { current: LastTap }, key: MacKey): MacKeyGesture {
   return gesture;
 }
 
-// buzzes: the Flip's screen asks for the tap's buzz — heavy, as the tap runs something on the Mac (#200039702); the R1 does not vibrate (haptics.ts), so it leaves it off.
-type Props = { keys: MacKey[] | undefined; onBring?: BringForward; buzzes?: boolean };
+// tapBuzz: the Flip's tap gives the heavy buzz, as it runs something on the Mac (#200039702); the R1's gives a tap's
+// short one (#200039836). haptics.ts decides how long, and where nothing buzzes.
+type Props = { keys: MacKey[] | undefined; onBring?: BringForward; tapBuzz?: Haptic };
 
-export function MacKeys({ keys, onBring, buzzes = false }: Props) {
+export function MacKeys({ keys, onBring, tapBuzz = "heavy" }: Props) {
   const [failed, setFailed] = useState<MacKey | null>(null);
   const lastTap = useRef<LastTap>(null);
   if (!keys || keys.length === 0) return null;
 
   async function bring(key: MacKey) {
     if (!onBring) return;
-    if (buzzes) buzz("heavy");
+    buzz(tapBuzz);
     setFailed(null);
     const reply = await onBring(key, nextGesture(lastTap, key));
     if (!reply.ok) setFailed(key);

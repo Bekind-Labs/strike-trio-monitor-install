@@ -4,7 +4,8 @@
 // watch, passing its own GitHub reader, so the two write the same events file the same way.
 //
 // A push is told once, when the Dev's report and preview caught up with it (#200039546): one wake-up per push.
-// An opened PR is told once the Dev reported after opening it with the CI result (#200039680, #200039684).
+// An opened PR is told once its CI is done, read from GitHub — the PR button opens it and the Dev sends no report
+// (#200039680, #200040063). Without CI it is told as soon as it is seen open.
 //
 // A Dev that ended its turn with a message that is not a report is told once per message (#200039689).
 //
@@ -17,11 +18,11 @@ import { join } from "node:path";
 import { DEFAULT_STATE_DIR, readAsked } from "./asked-stop.mjs";
 import { currentStory } from "./current-story.mjs";
 import { appendEvents, PM_EVENTS_FILE, writtenKeys } from "./pm-events-file.mjs";
-import { hasPrCi, isPrReport, PR_WAIT_MS, prEventOf, prKey } from "./pr-line.mjs";
-import { PUSH_WAIT_MS, previewOf, readReport, readServedVersion, reportAt } from "./push-ready.mjs";
+import { hasPrCi, PR_WAIT_MS, prEventOf, prKey } from "./pr-line.mjs";
+import { PUSH_WAIT_MS, previewOf, readServedVersion, reportAt } from "./push-ready.mjs";
 import { readTraceDetail } from "./story-trace.mjs";
 
-export { createGhOpenPrReader, openPrOf, parseGitHubRemote, PR_WAIT_MS, prEventOf, remoteUrlOf } from "./pr-line.mjs";
+export { createGhOpenPrReader, createGhPrChecksReader, openPrOf, parseGitHubRemote, PR_WAIT_MS, prChecksOf, prEventOf, remoteUrlOf } from "./pr-line.mjs";
 export { PUSH_WAIT_MS, previewOf, readServedVersion, reportAt } from "./push-ready.mjs";
 export { currentStory, parseCurrentStory } from "./current-story.mjs";
 export { appendEvents, LOCK_STALE_MS, PM_EVENTS_FILE } from "./pm-events-file.mjs";
@@ -29,6 +30,8 @@ export { readTraceDetail } from "./story-trace.mjs";
 
 // GitHub is a network ask, like the track card's PR_TTL_MS: a new PR is heard within half a minute.
 export const PR_ASK_EVERY_MS = 30_000;
+
+const noChecks = async () => ({ state: "unreadable" });
 
 const TRACK_FILE = /^dev-([a-z0-9][a-z0-9-]*)\.md$/;
 
@@ -48,8 +51,8 @@ export function devsOf(repo) {
 
 const short = (sha) => sha.slice(0, 7);
 
-// The merged line: it does not wait for anything. The PR line waits for the Dev's PR report (prEventOf), the push
-// line for the Dev's report and preview (pushEventOf).
+// The merged line: it does not wait for anything. The PR line waits for the PR's CI (prEvent), the push line for
+// the Dev's report and preview (pushEventOf).
 // A merge is not the story's end: it ends in the state it is in, so the PM session does not read it as done
 // (#200039717). The story type is not known here (track file and git only), so every type gets the same words —
 // a Feature is Delivered then, a Chore stays Started (#200039700). Text only: the key stays merged:<story>:<commit>.
@@ -78,21 +81,27 @@ export function askedEventOf(dev, story, id) {
 
 // projects: [{ repo, devs }]. readOpenPr(repo, dev) answers { state: "open", number } | { state: "none" } |
 // { state: "unreadable" }; it is asked only for a pushed story, at most once per Dev every PR_ASK_EVERY_MS.
+// readPrChecks(repo, head) answers the open PR's CI (prChecksOf); it is asked the same way, only for an open PR
+// with CI whose line is not yet written. Without it the PR line in a project with CI waits PR_WAIT_MS.
 // readPreview(site) answers the commit a preview serves; it is asked only while a push line waits for it.
 // stateDir: where the Dev sessions' hook writes their state (session-state.sh).
-export function createPmEventWatch({ readTraceDetail: readTrace = readTraceDetail, readOpenPr, readPreview = readServedVersion, stateDir = DEFAULT_STATE_DIR, now = Date.now }) {
+export function createPmEventWatch({ readTraceDetail: readTrace = readTraceDetail, readOpenPr, readPrChecks = noChecks, readPreview = readServedVersion, stateDir = DEFAULT_STATE_DIR, now = Date.now }) {
   const prs = new Map();
+  const checks = new Map();
   // When the watch first saw each push and PR, for one git or GitHub cannot date.
   const seen = new Map();
 
-  async function openPr(repo, dev) {
-    const key = JSON.stringify([repo, dev]);
-    const last = prs.get(key);
-    if (last && now() - last.askedAt < PR_ASK_EVERY_MS) return last.pr;
-    const pr = await readOpenPr(repo, dev);
-    prs.set(key, { pr, askedAt: now() });
-    return pr;
+  // One GitHub ask per key every PR_ASK_EVERY_MS: the runner ticks every 10 s.
+  async function askedEvery(asked, key, ask) {
+    const last = asked.get(key);
+    if (last && now() - last.askedAt < PR_ASK_EVERY_MS) return last.answer;
+    const answer = await ask();
+    asked.set(key, { answer, askedAt: now() });
+    return answer;
   }
+
+  const openPr = (repo, dev) => askedEvery(prs, JSON.stringify([repo, dev]), () => readOpenPr(repo, dev));
+  const prChecks = (repo, head) => askedEvery(checks, JSON.stringify([repo, head]), () => readPrChecks(repo, head));
 
   function firstSeen(repo, eventKey) {
     const key = JSON.stringify([repo, eventKey]);
@@ -100,14 +109,14 @@ export function createPmEventWatch({ readTraceDetail: readTrace = readTraceDetai
     return seen.get(key);
   }
 
-  // The PR line once the Dev sent the PR report — with the CI result in a project with CI — or PR_WAIT_MS passed,
-  // or null while it still waits.
-  function prEvent(repo, dev, story, pr) {
+  // The PR line right away without CI, once CI is done, or PR_WAIT_MS after the PR opened when CI's result could
+  // not be read; null while it still waits — nothing is written while CI runs.
+  async function prEvent(repo, dev, story, pr) {
+    if (!hasPrCi(repo)) return prEventOf(dev, story, pr.number);
+    const ci = pr.head === undefined ? null : await prChecks(repo, pr.head);
+    if (ci?.state === "done") return prEventOf(dev, story, pr.number, ci);
     const openedAt = pr.openedAt ?? firstSeen(repo, prKey(story, pr.number));
-    const ci = hasPrCi(repo);
-    const report = readReport(repo, dev);
-    if (isPrReport(report, openedAt, ci)) return prEventOf(dev, story, pr.number, report, ci);
-    return now() - openedAt >= PR_WAIT_MS ? prEventOf(dev, story, pr.number, null, ci) : null;
+    return now() - openedAt >= PR_WAIT_MS ? prEventOf(dev, story, pr.number, "not found") : null;
   }
 
   // The push line once it is ready to write, or null while it still waits.
@@ -133,7 +142,7 @@ export function createPmEventWatch({ readTraceDetail: readTrace = readTraceDetai
           const pr = trace?.trace === "pushed" ? await openPr(repo, dev) : null;
           const events = eventsOf(dev, story.number, trace);
           if (pr?.state === "open" && !written.has(prKey(story.number, pr.number))) {
-            const opened = prEvent(repo, dev, story.number, pr);
+            const opened = await prEvent(repo, dev, story.number, pr);
             if (opened) events.push(opened);
           }
           if (trace?.trace === "pushed" && trace.sha && !written.has(pushKey(story.number, trace.sha))) {

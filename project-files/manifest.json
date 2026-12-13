@@ -1,11 +1,16 @@
 {
   "version": 1,
-  "monitor": "364c3588d603cb416bc857ec0d600d036e89dbfb",
+  "monitor": "a13b9c3bf4355fe891e1ee14569ad9799146667d",
   "minSkillVersion": "2.0.0",
   "files": [
     {
       "path": "project-files/commands/lib/permission-wait.mjs",
       "to": "commands/lib/permission-wait.mjs",
+      "executable": false
+    },
+    {
+      "path": "project-files/commands/lib/panel-registered.mjs",
+      "to": "commands/lib/panel-registered.mjs",
       "executable": false
     },
     {

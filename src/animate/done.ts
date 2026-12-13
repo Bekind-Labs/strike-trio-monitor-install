@@ -1,9 +1,7 @@
 import gsap from "gsap";
-import { CustomEase } from "gsap/CustomEase";
 import { DONE } from "../design/motion";
+import { bezierEase } from "./eases";
 import { prefersReducedMotion } from "./preferences";
-
-gsap.registerPlugin(CustomEase);
 
 // The calm done moment once the colour has drained (#200039701), the canvas's timeline with its numbers in DONE.
 // Choreographed motion goes through here (src/animate); a component hands over the elements and is told when it is
@@ -18,8 +16,7 @@ export type DoneParts = {
 };
 
 const { card, word, drop, check, who, away, fade } = DONE;
-const bezier = ([x1, y1, x2, y2]: readonly number[]) => CustomEase.create(`done-${x1}-${y1}-${x2}-${y2}`, `M0,0 C${x1},${y1} ${x2},${y2} 1,1`);
-const ease = { arrive: bezier(DONE.ease.arrive), fade: bezier(DONE.ease.fade) };
+const ease = { arrive: bezierEase(DONE.ease.arrive), fade: bezierEase(DONE.ease.fade) };
 
 export function playDone(parts: DoneParts, onDone: () => void): gsap.core.Timeline {
   gsap.set(parts.check, { strokeDasharray: 1, strokeDashoffset: 1 });

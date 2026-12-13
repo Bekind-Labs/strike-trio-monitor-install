@@ -9,9 +9,16 @@ export const reviewOf = (action: NextAction): Review | null => (runnableOf(actio
 export const isDecline = (action: NextAction): boolean => runnableOf(action) === "decline";
 export const isMerge = (action: NextAction): boolean => runnableOf(action) === "approve-and-merge";
 export const isReady = (action: NextAction): boolean => runnableOf(action) === "ready";
+// The PR button (Strike Trio 2.2.0): runs on one press, as the "PR해" sentence it replaced was sent.
+export const isPrButton = (action: NextAction): boolean => runnableOf(action) === "pr";
+// Goes on one press, with no confirmation: a sentence, a reply, and the PR button.
+export const isOnePress = (action: NextAction): boolean => isTyped(action) || isPrButton(action);
+// What the PR button reads, on the R1 and the Flip: the sentence it replaced.
+export const PR_BUTTON_LABEL = "PR해";
 
-// "PR해" with a preview waits until I opened it (#200039563); previewOpened says whether I did for this push.
-const waitsForPreview = (action: NextAction, previewOpened: boolean) => action.kind === "say" && action.preview !== undefined && !previewOpened;
+// The PR action with a preview — the PR button, or "PR해" before 2.2.0 — waits until I opened it (#200039563);
+// previewOpened says whether I did for this push. The runner gives a preview to the PR action only.
+const waitsForPreview = (action: NextAction, previewOpened: boolean) => action.preview !== undefined && !previewOpened;
 
 // Typed into the Dev's input box: a fixed sentence (#200039290) or the PM session's reply to a question (#200039301).
 export const isTyped = (action: NextAction): action is NextAction & ({ kind: "say" } | { kind: "answer" }) => action.kind === "say" || action.kind === "answer";
@@ -44,7 +51,7 @@ export const declineTarget = (action: NextAction) => [prOf(action), action.produ
 
 // What the confirmation asks and warns: ready is hard to undo, so the PM sees what will happen. A decline shows its
 // review (ConfirmDecline); a merge drains instead (#200039655).
-const CONFIRM: Record<Exclude<Runnable, "decline" | "approve-and-merge">, { title: (action: NextAction) => string; note: (action: NextAction) => string }> = {
+const CONFIRM: Record<Exclude<Runnable, "decline" | "approve-and-merge" | "pr">, { title: (action: NextAction) => string; note: (action: NextAction) => string }> = {
   ready: {
     title: (action) => (action.story === null ? `Start ${action.dev}?` : `Start ${action.dev} on #${action.story}?`),
     note: (action) => `Resets ${action.dev}'s worktree to the latest main, then opens ${action.dev}'s Dev session in Terminal.`,

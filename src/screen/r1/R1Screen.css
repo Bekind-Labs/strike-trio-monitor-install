@@ -330,13 +330,14 @@
   overscroll-behavior: contain;
 }
 
+/* No box (#200039980): boxes never lined up with the bar's, so the text lines up instead — on the big tile's and the
+   choice's --space-l. The third tile still runs off the edge as the sign that more Devs follow. */
 .r1-small {
   display: flex;
   flex: 1 0 45%;
   min-width: 0;
   padding: 0;
   border-radius: var(--radius-card);
-  background: var(--color-surface);
 }
 
 /* The whole small tile is its tap target (#200039671), with nothing of a button's own look. */
@@ -346,7 +347,7 @@
   flex-direction: column;
   gap: var(--r1-gap);
   min-width: 0;
-  padding: var(--space-m);
+  padding: var(--space-m) var(--space-l);
   border: 0;
   border-radius: inherit;
   background: transparent;
@@ -667,4 +668,29 @@
 .r1-tile-leaving {
   position: absolute;
   inset: 0;
+}
+
+/* A question's option answers on a tap (#200040058): the button fills its 64-px bar and keeps the bar's look. */
+.r1-option-tap {
+  display: flex;
+  flex: 1 1 auto;
+  align-self: stretch;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--r1-gap);
+  min-width: 0;
+  padding: 0 var(--space-l);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-transform: inherit;
+}
+
+/* The whole bar is the tap: the button takes the bar's padding. */
+.r1-option:has(> .r1-option-tap) {
+  padding: 0;
 }

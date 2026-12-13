@@ -9,7 +9,8 @@ import type { HeldSentence } from "../src/monitor/types.ts";
 import type { Log } from "./next-actions.ts";
 
 // record: the id the run log keeps it under once sent. reply: the PM session's one-line reply, checked as one.
-export type Held = HeldSentence & { repo: string; record: string; reply?: true };
+// check: the first-time check (#200039758), from no next action and never in the run log.
+export type Held = HeldSentence & { repo: string; record: string; reply?: true; check?: true };
 
 const clock = (at: number) => new Date(at).toISOString();
 

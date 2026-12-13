@@ -208,3 +208,16 @@
 .stop-option:disabled {
   color: var(--color-text-secondary);
 }
+
+/* A merge under a Dev's PR report (#200039950): the full merge card does not fit under the report in the bottom half,
+   and squeezed it clipped its own hold button. In a stop it keeps its height — the report above gives up its own and
+   scrolls — and drops what the report already says: the hint, MERGE? and what a merge does. */
+.stop .actions-card-drain {
+  flex: none;
+}
+
+.stop .hold-merge-hint,
+.stop .hold-merge-question,
+.stop .hold-merge-what {
+  display: none;
+}

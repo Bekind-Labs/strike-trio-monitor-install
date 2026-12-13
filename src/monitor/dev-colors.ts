@@ -1,7 +1,7 @@
 // A working Dev's card colour (#200039541, #200039762): each project has a theme of two colours, one per Dev slot,
-// in the order of the project's Devs. The colours themselves live in tokens.css — `--color-dev-1` and `--color-dev-2`,
+// in the order of the project's Devs. Four themes, so up to four projects each have their own colours (#200040026). The colours themselves live in tokens.css — `--color-dev-1` and `--color-dev-2`,
 // filled by `[data-theme]` on the project's part of the screen. Peach 700 is "needs you" — never a Dev colour.
-export const THEMES = ["sorbet", "mint"] as const;
+export const THEMES = ["sorbet", "mint", "volt", "flare"] as const;
 export type Theme = (typeof THEMES)[number];
 
 // Sorbet when the project names none, or names one that is not a theme (#200039762).
